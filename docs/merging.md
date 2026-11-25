@@ -6,9 +6,9 @@ default branch is locked, and the organisation's automation app is the only
 actor allowed to write to it.
 
 Two things make that worth the trouble. The commit message stops depending on
-whoever happens to press the button, and the merge is made by an app rather
-than `GITHUB_TOKEN`, so a release workflow can react to the push — merges made
-with `GITHUB_TOKEN` trigger nothing at all.
+whoever happens to press the button, and the merge is made by an app and not by
+`GITHUB_TOKEN`, so a release workflow can react to the push. Merges made with
+`GITHUB_TOKEN` trigger nothing at all.
 
 ## What the commit looks like
 
@@ -26,11 +26,11 @@ Closes #37
 Co-authored-by: A Colleague <colleague@example.com>
 ```
 
-- **The title** is the pull request title with ` (#53)` appended, because
-  GitHub only adds the number to titles it composes itself.
-- **The body** is the `## Summary` section, with HTML comments removed.
-- **The footer** is the reference from `## Related issue`, then one
-  `Co-authored-by` trailer per other person who wrote part of the branch.
+| Part | Comes from |
+|---|---|
+| Title | The pull request title with ` (#53)` appended, because GitHub only adds the number to titles it composes itself |
+| Body | The `## Summary` section, with HTML comments removed |
+| Footer | The reference from `## Related issue`, then one `Co-authored-by` trailer per other person who wrote part of the branch |
 
 Committers are deliberately not co-authors. Rebasing a branch onto its base
 makes the rebaser the committer of every commit on it, and rebasing somebody
@@ -72,9 +72,9 @@ jobs:
 It is also offered as a starter workflow: **Actions → New workflow → Merge on
 /merge**.
 
-**The file must be on the default branch.** `issue_comment` only fires for
+The file has to be on the default branch. `issue_comment` only fires for
 workflows that are already there, so the stub does nothing while it sits in a
-pull request — including its own.
+pull request, including its own.
 
 ## What it refuses, and why
 
@@ -83,7 +83,7 @@ pull request — including its own.
 | The commenter lacks write access | Checked with the collaborator permission API, not `author_association`, which reports membership rather than whether somebody may push |
 | The pull request is closed, a draft, or has conflicts | Nothing to merge |
 | It belongs to a GitHub stack | Merging one layer merges the whole stack and gives every commit this one's message. See [`automation-bot.md`](automation-bot.md) |
-| The commit title would exceed 72 columns | The convention's limit, measured on the title GitHub will store, `(#n)` included |
+| The commit title would exceed 85 columns | The convention's limit, measured on the title GitHub will store, `(#n)` included. The same `check_title` is what the pull request lint calls, so the two cannot disagree |
 | The title is not `<area>: <subject>`, has a double space, or does not end in a letter or digit | The commit convention |
 | A check has not finished, or did not pass | The bot's own rule, the same in every repository whatever its rulesets say |
 | `## Summary` is empty | It becomes the commit body |
@@ -138,34 +138,31 @@ two-digit pull request number but not a four-digit one.
 
 ## Troubleshooting
 
-**Nothing happens.** The stub is not on the default branch, or the comment does
-not start with the word `/merge`. `/merged` and `/merge-please` are ignored
-deliberately.
-
-**Skipped runs after every comment.** Every comment on a pull request raises an
-`issue_comment` event, so review bots that comment on each one produce a run
-that the job's condition skips immediately. A skipped job costs no minutes and
-never mints a token, so this is working as intended rather than noise to fix.
-
-**`/merge` is for people with write access.** The commenter is not a
-collaborator with push rights on that repository. Organisation membership is
-not enough.
-
-**`Cannot update this protected ref`.** The app is not in the bypass list of
-the `restrict updates` ruleset, or it is there in `pull_request` mode rather
-than `always`.
-
-**A refusal naming a check nobody recognises.** Check runs and commit statuses
-are separate mechanisms and the bot reads both. An integration reporting a
-status that never turns green will block every merge in that repository.
+| What you see | What it means |
+|---|---|
+| Nothing happens | The stub is not on the default branch, or the comment does not start with the word `/merge`. `/merged` and `/merge-please` are ignored deliberately. |
+| Skipped runs after every comment | Every comment raises an `issue_comment` event, so review bots that comment on each one produce a run the job's condition skips immediately. A skipped job costs no minutes and never mints a token, so this is working as intended. |
+| `/merge` is for people with write access | The commenter is not a collaborator with push rights on that repository. Organisation membership is not enough. |
+| `Cannot update this protected ref` | The app is not in the bypass list of the `restrict updates` ruleset, or it is there in `pull_request` mode and not `always`. |
+| A refusal naming a check nobody recognises | Check runs and commit statuses are separate mechanisms and the bot reads both. An integration reporting a status that never turns green will block every merge in that repository. |
 
 ## Limitations
 
-- **Registered GitHub stacks cannot be merged.** The asynchronous merge API,
+- Registered GitHub stacks cannot be merged. The asynchronous merge API,
   which is the only one that will touch a stack, merges every layer at once and
   puts the one supplied message on every resulting commit. A chain of ordinary
   pull requests is not a stack and merges normally.
-- **A pull request whose own branch changes the command is awkward to test.**
+
+  This is probably out of date. GitHub now documents that `merge-async`
+  *"includes all open downstack pull requests"*, which means a call on the lowest
+  layer should include no other. It also documents that bypass works on *"the
+  lowest unmerged pull request in a stack"*, and that the remaining layers are
+  rebased automatically once the bottom one merges. If that holds, `/merge`
+  should refuse only a layer that is not the bottom one. Two things stay
+  undocumented, so the refusal stands until they are measured here: whether an
+  app installation token counts as the bypass actor, and whether the automatic
+  rebase finishes before the next call.
+- A pull request whose own branch changes the command is awkward to test.
   `issue_comment` fires for the copy of the workflow on the default branch, so
   a change to `/merge` itself cannot be exercised by commenting on the pull
   request that makes it. Merge it, then try the next one.

@@ -1,17 +1,34 @@
 # Holo-Org/.github
 
-Shared GitHub Actions workflows and defaults for the Holo-Org organisation.
+Shared GitHub Actions workflows, templates and planning conventions for the
+Holo-Org organisation.
 
 ## Contents
 
 | Path | What it is |
 |---|---|
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to file an issue and how to shape a change |
+| [`.github/ISSUE_TEMPLATE`](.github/ISSUE_TEMPLATE) | The issue forms and the five Agile templates |
+| [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) | The pull request template, whose headings `/merge` parses |
+| [`planning`](planning) | The label vocabulary and the closed vocabularies the lints check against |
+| [`.github/labels.yml`](.github/labels.yml) | This repository's own components, as every repository has |
 | [`.github/workflows/mirror.yml`](.github/workflows/mirror.yml) | Reusable workflow that mirrors a repository to another GitHub repository over SSH |
 | [`.github/workflows/merge.yml`](.github/workflows/merge.yml) | Reusable workflow behind the `/merge` command |
-| [`actions/merge`](actions/merge) | The composite action it calls, usable as a step on its own |
+| [`.github/workflows/label-sync.yml`](.github/workflows/label-sync.yml) | Reusable workflow that applies the label vocabulary to a repository |
+| [`.github/workflows/lint-pr.yml`](.github/workflows/lint-pr.yml) | Reusable workflow that checks a pull request against the conventions |
+| [`actions/merge`](actions/merge) | The composite action behind `/merge`, usable as a step on its own |
+| [`actions/lint-pr`](actions/lint-pr) | The composite action behind the pull request lint, which reuses the merge action's title rule |
 | [`workflow-templates`](workflow-templates) | Starter workflows offering the caller stubs from the Actions UI |
 | [`rulesets`](rulesets) | Ruleset definitions to apply to repositories in this organisation |
-| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Lints this repository's own workflows, actions, shell and rulesets, and runs the actions' tests |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Lints this repository's own workflows, actions, shell, rulesets, templates and planning files, and runs the actions' tests |
+
+## Planning
+
+How work is described and scheduled, issue types and their fields, the
+hierarchy, milestones, and what the board shows, is in
+[docs/planning.md](docs/planning.md), with the label vocabulary in
+[docs/labels.md](docs/labels.md) and the automation in
+[docs/project-automation.md](docs/project-automation.md).
 
 ## Contributing
 
@@ -25,18 +42,18 @@ checksum at the top of `ci.yml` and are bumped by hand.
 
 ## Mirroring
 
-Any repository here can mirror itself to another GitHub repository — typically
-an Epitech delivery repository — by setting a `MIRROR_URL` variable and adding a
+Any repository here can mirror itself to another GitHub repository, typically
+an Epitech delivery repository, by setting a `MIRROR_URL` variable and adding a
 short caller workflow. Repositories without that variable skip the job entirely.
 
 See [docs/mirroring.md](docs/mirroring.md) for setup and troubleshooting.
 
 ## Merging
 
-Pull requests merge through a `/merge` comment rather than the merge button: the
-default branch is locked, and the organisation's automation app is the only actor
-that may write to it. The commit message is composed from the pull request — its
-title, its Summary section, its linked issue and its co-authors — so it no longer
+Nobody presses the merge button. Pull requests merge through a `/merge` comment,
+because the default branch is locked and the organisation's automation app is
+the only actor that may write to it. The commit message is composed from the pull request, its
+title, its Summary section, its linked issue and its co-authors, so it no longer
 depends on whoever presses the button, and because an app makes the merge rather
 than `GITHUB_TOKEN`, a release workflow can react to the push.
 
