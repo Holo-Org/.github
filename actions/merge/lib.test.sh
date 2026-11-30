@@ -219,5 +219,61 @@ check 'body: no trailers leaves no trailing blank line' \
 Part of #15' \
 	"$(commit_body 'A summary.' 'Part of #15' '')"
 
+# --- stacks --------------------------------------------------------------
+
+# pull_requests is ordered bottom first, which is the order the create endpoint
+# takes them in.
+two=$(
+	cat <<'JSON'
+{ "number": 28, "pull_requests": [
+    { "number": 26, "merged_at": null },
+    { "number": 27, "merged_at": null } ] }
+JSON
+)
+bottom_merged=$(
+	cat <<'JSON'
+{ "number": 28, "pull_requests": [
+    { "number": 26, "merged_at": "2026-11-30T14:00:16Z" },
+    { "number": 27, "merged_at": null } ] }
+JSON
+)
+three=$(
+	cat <<'JSON'
+{ "number": 31, "pull_requests": [
+    { "number": 40, "merged_at": null },
+    { "number": 41, "merged_at": null },
+    { "number": 42, "merged_at": null } ] }
+JSON
+)
+
+check 'stack: the bottom layer has no blockers' '' "$(stack_blockers "$two" 26)"
+stack_blockers "$two" 26 >/dev/null
+check 'stack: the bottom layer returns zero' 0 $?
+
+check 'stack: the top layer is blocked by the bottom' 26 "$(stack_blockers "$two" 27)"
+
+# Positions never renumber, so the top layer stays at position 2 after the
+# bottom merges. Only merged_at says it may now go.
+check 'stack: once the bottom merged, the top has no blockers' '' \
+	"$(stack_blockers "$bottom_merged" 27)"
+
+check 'stack: a middle layer is blocked only by what is below it' 40 \
+	"$(stack_blockers "$three" 41)"
+check 'stack: the top of three is blocked by both below' '40
+41' "$(stack_blockers "$three" 42)"
+
+stack_blockers "$two" 99 >/dev/null
+check 'stack: a pull request outside the stack returns one' 1 $?
+
+# --- the asynchronous result --------------------------------------------
+
+check 'async: pending means keep waiting' wait "$(async_verdict pending)"
+check 'async: merged means merged' merged "$(async_verdict merged)"
+check 'async: failed means failed' failed "$(async_verdict failed)"
+
+# enqueued is final for the request and is not a merge.
+check 'async: enqueued is queued, never merged' queued "$(async_verdict enqueued)"
+check 'async: anything else is unknown' unknown "$(async_verdict surprise)"
+
 printf '\n%d passed, %d failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]

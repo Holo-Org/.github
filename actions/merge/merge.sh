@@ -58,13 +58,24 @@ state=$(jq -r '.state' <<<"$pr")
 [ "$state" = open ] || refuse "This pull request is $state."
 [ "$(jq -r '.draft' <<<"$pr")" = false ] || refuse "This pull request is a draft."
 
-# A registered stack cannot be merged a layer at a time: the asynchronous API
-# merges every layer and gives them all this commit's message. Measured, not
-# assumed; see docs/automation-bot.md.
-[ "$(jq -r '.stack // "null"' <<<"$pr")" = null ] || refuse \
-	"This pull request belongs to a GitHub stack. Merging one layer merges the
-whole stack and puts this commit's message on every commit, so \`/merge\` will
-not do it. Use \`gh stack merge\`, or take the pull request out of the stack."
+# A stack member merges on its own, but only once every layer below it has,
+# because a call on a higher layer lands all the unmerged ones under it and the
+# composed message belongs to just one of them. Measured; see
+# docs/automation-bot.md.
+stack=$(jq -r '.stack.number // ""' <<<"$pr")
+if [ -n "$stack" ]; then
+	members=$(gh api "repos/$GH_REPO/stacks/$stack") || exit 1
+	if ! blockers=$(stack_blockers "$members" "$PR"); then
+		refuse "This pull request says it is in stack #$stack, and that stack does not
+list it. Nothing here can tell which layers come below it, so the merge is
+refused rather than guessed at."
+	fi
+	if [ -n "$blockers" ]; then
+		refuse "This is not the lowest unmerged layer of stack #$stack. Merging it would
+land $(grep -c . <<<"$blockers") layer(s) below it as well, all carrying this
+commit's message. Merge #$(head -1 <<<"$blockers") first."
+	fi
+fi
 
 [ "$(jq -r '.mergeable' <<<"$pr")" != false ] ||
 	refuse "This pull request has conflicts with its base branch."
@@ -110,6 +121,61 @@ gh api --paginate "repos/$GH_REPO/pulls/$PR/commits" --jq '.[]' | jq -s '.' >"$c
 message=$(commit_body "$summary" "$reference" "$(coauthors "$commits" "$author")")
 
 printf 'merging as:\n%s\n\n%s\n' "$title" "$message"
+
+# A stack takes the asynchronous API, which is the only one that will touch one.
+# Everything else takes the synchronous path, which is shorter and needs no
+# polling.
+if [ -n "$stack" ]; then
+	request=$(jq -n --arg t "$title" --arg b "$message" --arg s "$head" \
+		'{commit_title: $t, commit_message: $b, sha: $s, merge_method: "squash",
+		  merge_action: "direct_merge", bypass_rules: true}')
+	if ! out=$(gh api -X PUT "repos/$GH_REPO/pulls/$PR/merge-async" --input - \
+		<<<"$request" 2>&1); then
+		printf '%s\n' "$out"
+		refuse "GitHub would not accept the merge request.
+
+\`\`\`
+$out
+\`\`\`"
+	fi
+
+	uuid=$(jq -r '.details.uuid // ""' <<<"$out")
+	status=$(jq -r '.status // ""' <<<"$out")
+
+	# Rules are evaluated when the merge runs and not when it is requested, so a
+	# refusal arrives here rather than above.
+	for _ in $(seq 1 30); do
+		[ "$(async_verdict "$status")" = wait ] || break
+		[ -n "$uuid" ] || break
+		sleep 4
+		out=$(gh api "repos/$GH_REPO/pulls/$PR/merge-async/$uuid" 2>&1) || break
+		status=$(jq -r '.status // ""' <<<"$out")
+	done
+
+	case "$(async_verdict "$status")" in
+	merged)
+		react rocket
+		printf 'merged as %s\n' "$(jq -r '.details.sha // "?"' <<<"$out")"
+		exit 0
+		;;
+	queued)
+		react eyes
+		refuse "This went into a merge queue instead of merging, so it has not landed
+yet and the queue may still eject it. Nothing is wrong; watch the pull request."
+		;;
+	wait)
+		refuse "The merge is still running after two minutes. It may yet land; the
+pull request will say so."
+		;;
+	esac
+
+	printf '%s\n' "$out"
+	refuse "GitHub refused the merge.
+
+\`\`\`
+$(jq -r '.details.message // .' <<<"$out" 2>/dev/null || printf '%s' "$out")
+\`\`\`"
+fi
 
 # --admin asks to bypass only the rules this app is a bypass actor for, which
 # is the branch lock and nothing else: a failing check or a missing approval

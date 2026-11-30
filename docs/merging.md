@@ -82,7 +82,7 @@ pull request, including its own.
 |---|---|
 | The commenter lacks write access | Checked with the collaborator permission API, not `author_association`, which reports membership rather than whether somebody may push |
 | The pull request is closed, a draft, or has conflicts | Nothing to merge |
-| It belongs to a GitHub stack | Merging one layer merges the whole stack and gives every commit this one's message. See [`automation-bot.md`](automation-bot.md) |
+| It is not the lowest unmerged layer of its stack | Merging it would land every unmerged layer below it too, all carrying this commit's message. The refusal names the one to merge first |
 | The commit title would exceed 85 columns | The convention's limit, measured on the title GitHub will store, `(#n)` included. The same `check_title` is what the pull request lint calls, so the two cannot disagree |
 | The title is not `<area>: <subject>`, has a double space, or does not end in a letter or digit | The commit convention |
 | A check has not finished, or did not pass | The bot's own rule, the same in every repository whatever its rulesets say |
@@ -95,6 +95,25 @@ A refusal is a **successful** run: the bot explains itself in a comment, puts a
 broke, not that the pull request was unacceptable.
 
 On the way, `/merge` reacts 👀 when it starts and 🚀 when the merge lands.
+
+## Stacks
+
+A member of a registered stack merges like anything else, once every layer below
+it has merged. `/merge` reads the stack, and refuses with the number of the layer
+to merge first when something below is still open. Each layer lands as its own
+squash commit with its own message, composed from its own pull request.
+
+Two things worth knowing while working through a stack. The layers above are
+rebased onto the base branch automatically after one lands, but it takes about a
+minute, so a second `/merge` straight away may act on a stale head. And
+positions never renumber, so the top layer of a two-layer stack stays at
+`position: 2` after the bottom one merges; it is `merged_at` on the layers below
+that decides, not the position.
+
+A chain of ordinary pull requests, one based on another's head without `gh
+stack`, is not a stack. It has `stack: null` and merges through the synchronous
+path like any other pull request, which also means nothing rebases the dependent
+branches for you.
 
 ## The manual fallback
 
@@ -148,19 +167,10 @@ two-digit pull request number but not a four-digit one.
 
 ## Limitations
 
-- Registered GitHub stacks are refused, and that is now a gap rather than a
-  limitation. A stack can be merged a layer at a time, with each layer carrying
-  its own commit message, on a locked branch, using the app's own token.
-  Measured on 2026-11-30 and written up in
-  [`automation-bot.md`](automation-bot.md); the refusal stands only until the
-  command is rewritten around it.
-
-  The condition to check is that every layer below the one being merged is
-  already merged. Positions do not renumber when a layer lands, so the second
-  layer of a two-layer stack stays at `position: 2` and a test on `position: 1`
-  would refuse it for ever.
-
-  A chain of ordinary pull requests is not a stack and merges normally.
+- A merge queue is not handled. If one is ever enabled on the default branch,
+  a stack merge can come back `enqueued`, which is final for the request and is
+  not a merge: the queue can still eject the pull request. The command reports
+  that it was queued and stops rather than claiming it landed.
 - A pull request whose own branch changes the command is awkward to test.
   `issue_comment` fires for the copy of the workflow on the default branch, so
   a change to `/merge` itself cannot be exercised by commenting on the pull
