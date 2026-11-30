@@ -6,32 +6,21 @@ to a GitHub repository over SSH, keeping the destination an exact copy.
 A repository mirrors only once a `MIRROR_URL` variable is set on it. Everywhere
 else the workflow is skipped, so the stub is safe to add anywhere.
 
-## One-time organisation setup
+## Rotating the key
 
-### 0. Make this repository callable
-
-If `Holo-Org/.github` is private, other repositories cannot call its reusable
-workflow until access is granted: **Settings → Actions → General → Access →
-Accessible from repositories in the 'Holo-Org' organisation**. That grant lets
-outside collaborators on those repositories reach this one indirectly, so keep
-it in mind before adding anything sensitive here.
-
-Starter workflows offered from a private `.github` repository are not something
-the current GitHub documentation confirms either way. If **Mirror repository**
-does not appear under **Actions → New workflow**, copy the stub below by hand;
-the reusable workflow itself is unaffected.
+The organisation secret is already set. These are the steps to set it again.
 
 ### 1. Choose the account the key belongs to
 
-The destination repository is pushed to as a **user**, not as a deploy key: the
+The destination repository is pushed to as a user account, not as a deploy key: the
 key must belong to a GitHub account that has write access to the destination and
 whose key is SSO-authorised for the destination's organisation.
 
 Prefer a dedicated machine-user account over a personal one. The key is shared by
 every mirroring repository in this organisation, and it grants whatever its owner
-can push to — not just the destination.
+can push to, which is more than the destination.
 
-A given public key can be registered on **one** GitHub account only, so a key
+A given public key can be registered on one GitHub account only, so a key
 already used as a deploy key elsewhere cannot be reused here.
 
 ### 2. Create the key
@@ -52,14 +41,14 @@ The key must have no passphrase: the runner cannot answer a prompt.
 ### 4. Store the private key
 
 Add the contents of `mirror_key` (the file without `.pub`, including the
-`-----BEGIN`/`-----END` lines) as an **organisation secret** named
+`-----BEGIN`/`-----END` lines) as an organisation secret named
 `MIRROR_SSH_KEY`, with access granted to the repositories that will mirror.
 
 Then delete the local copies.
 
 ## Per-repository setup
 
-1. Add a repository **variable** named `MIRROR_URL` holding the destination SSH
+1. Add a repository variable named `MIRROR_URL` holding the destination SSH
    URL, for example `git@github.com:EpitechPromo2027/project-name.git`.
 2. Add `.github/workflows/mirror.yml`:
 
@@ -116,20 +105,10 @@ storage quota.
 
 ## Troubleshooting
 
-**The job is skipped.** `MIRROR_URL` is unset or empty on that repository. Note
-that a variable and a secret of the same name are different things; this one is a
-variable.
-
-**`MIRROR_SSH_KEY is not available to this repository`** — the organisation
-secret exists but this repository is not in its access list.
-
-**`ERROR: Permission to … denied to …`** — the key's account has no write access
-to the destination, or the key is not SSO-authorised for the destination's
-organisation.
-
-**`Permission denied (publickey)`** — the secret is not a valid private key, or
-it has a passphrase.
-
-**`protected branch hook declined` / `refusing to delete`** — branch protection
-or a ruleset on the destination is blocking the force-push or the pruning.
-Exempt the key's account there.
+| What you see | What it means |
+|---|---|
+| The job is skipped | `MIRROR_URL` is unset or empty on that repository. A variable and a secret of the same name are different things; this one is a variable. |
+| `MIRROR_SSH_KEY is not available to this repository` | The organisation secret exists but this repository is not in its access list. |
+| `ERROR: Permission to … denied to …` | The key's account has no write access to the destination, or the key is not SSO-authorised for the destination's organisation. |
+| `Permission denied (publickey)` | The secret is not a valid private key, or it has a passphrase. |
+| `protected branch hook declined` or `refusing to delete` | Branch protection or a ruleset on the destination is blocking the force-push or the pruning. Exempt the key's account there. |
