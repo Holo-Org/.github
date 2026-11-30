@@ -1,0 +1,123 @@
+name: Stack probe
+
+# Measures how the asynchronous merge API treats one layer of a registered
+# stack, which /merge currently refuses on the strength of a measurement its
+# own documentation now contradicts. Temporary: delete it once #24 is answered.
+#
+# It refuses any pull request whose head branch is not under probe/, so it
+# cannot be pointed at real work.
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull-request:
+        description: Pull request to merge. Its head branch must be under probe/.
+        required: true
+        type: string
+      bypass:
+        description: Ask to bypass the rules the app is permitted to bypass.
+        required: false
+        type: boolean
+        default: true
+      title:
+        description: Commit title to supply.
+        required: true
+        type: string
+      body:
+        description: Commit body to supply.
+        required: false
+        type: string
+        default: ''
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Mint an app token
+        id: token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.MERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_APP_PRIVATE_KEY }}
+
+      - name: Merge one layer and report everything
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ inputs.pull-request }}
+          BYPASS: ${{ inputs.bypass }}
+          TITLE: ${{ inputs.title }}
+          BODY: ${{ inputs.body }}
+        run: |
+          set -uo pipefail
+
+          pr=$(gh api "repos/$GH_REPO/pulls/$PR")
+          branch=$(jq -r '.head.ref' <<<"$pr")
+          case "$branch" in
+          probe/*) ;;
+          *)
+            echo "::error::$branch is not under probe/; refusing"
+            exit 1
+            ;;
+          esac
+
+          echo "## Before" >>"$GITHUB_STEP_SUMMARY"
+          jq -r '"- head `\(.head.ref)` at `\(.head.sha[0:8])`, base `\(.base.ref)`",
+                 "- stack: \(.stack // "null" | tostring)"' <<<"$pr" >>"$GITHUB_STEP_SUMMARY"
+
+          request=$(jq -n --arg t "$TITLE" --arg b "$BODY" --argjson y "$BYPASS" \
+            '{commit_title:$t, commit_message:$b, merge_method:"squash",
+              merge_action:"direct_merge", bypass_rules:$y}')
+          echo "request: $request"
+
+          code=$(gh api -X PUT "repos/$GH_REPO/pulls/$PR/merge-async" \
+            --input - <<<"$request" >/tmp/out.json 2>/tmp/err.txt; echo $?)
+          echo "exit=$code"
+          echo "--- response ---"; cat /tmp/out.json; echo
+          echo "--- stderr ---"; cat /tmp/err.txt; echo
+
+          uuid=$(jq -r '.details.uuid // empty' /tmp/out.json 2>/dev/null)
+          status=$(jq -r '.status // empty' /tmp/out.json 2>/dev/null)
+          # The backticks are Markdown fences, not command substitution.
+          # shellcheck disable=SC2016
+          printf '\n## The call\n\n```\nstatus=%s uuid=%s\n```\n' "$status" "$uuid" \
+            >>"$GITHUB_STEP_SUMMARY"
+          {
+            printf '\n```json\n'; cat /tmp/out.json; printf '\n```\n'
+            printf '\n```\n'; cat /tmp/err.txt; printf '\n```\n'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$uuid" ]; then
+            for i in $(seq 1 20); do
+              sleep 6
+              poll=$(gh api "repos/$GH_REPO/pulls/$PR/merge-async/$uuid" 2>/dev/null)
+              status=$(jq -r '.status' <<<"$poll")
+              printf 'poll %s: %s %s\n' "$i" "$status" "$(jq -rc '.details' <<<"$poll")"
+              [ "$status" = pending ] || break
+            done
+            # The backticks are Markdown fences, not command substitution.
+            # shellcheck disable=SC2016
+            printf '\n## The poll\n\n```json\n%s\n```\n' "$poll" >>"$GITHUB_STEP_SUMMARY"
+          fi
+
+          echo "--- the last three commits on the base branch ---"
+          gh api "repos/$GH_REPO/commits?per_page=3" \
+            --jq '.[] | "\(.sha[0:8])  " + (.commit.message | gsub("\n"; " ⏎ "))' | tee /tmp/log.txt
+          {
+            printf '\n## The base branch after\n\n```\n'; cat /tmp/log.txt; printf '\n```\n'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+          echo "--- both probe pull requests now ---"
+          gh api "repos/$GH_REPO/pulls?state=all&per_page=10" \
+            --jq '.[] | select(.head.ref | startswith("probe/"))
+              | "#\(.number) \(.state) merged=\(.merged_at // "no") base=\(.base.ref) head=\(.head.sha[0:8]) stack=\(.stack // "null" | tostring)"' \
+            | tee /tmp/prs.txt
+          {
+            printf '\n## The probe pull requests after\n\n```\n'; cat /tmp/prs.txt; printf '\n```\n'
+          } >>"$GITHUB_STEP_SUMMARY"
