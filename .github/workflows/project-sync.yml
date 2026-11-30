@@ -2,6 +2,20 @@ name: Project sync
 
 on:
   workflow_call:
+    inputs:
+      kind:
+        description: >-
+          Either `issue` or `pr`, to sync one item on demand instead of the one
+          the event names. An item that predates the wiring has no event to
+          fire, so this is the only way to bring it onto the board.
+        type: string
+        required: false
+        default: ''
+      number:
+        description: Number of the issue or pull request to sync on demand.
+        type: string
+        required: false
+        default: ''
     secrets:
       PLANNING_APP_PRIVATE_KEY:
         description: >-
@@ -18,7 +32,7 @@ jobs:
     concurrency:
       # One at a time per item: two runs racing on the same card would both
       # compute a Status and the later write would win arbitrarily.
-      group: project-sync-${{ github.repository }}-${{ github.event.issue.number || github.event.pull_request.number }}
+      group: project-sync-${{ github.repository }}-${{ inputs.number || github.event.issue.number || github.event.pull_request.number }}
       cancel-in-progress: false
     steps:
       - name: Mint an app token
@@ -32,6 +46,6 @@ jobs:
         uses: Holo-Org/.github/actions/project-sync@main
         with:
           token: ${{ steps.token.outputs.token }}
-          kind: ${{ github.event_name == 'issues' && 'issue' || 'pr' }}
-          number: ${{ github.event_name == 'issues' && github.event.issue.number || github.event.pull_request.number }}
+          kind: ${{ inputs.kind != '' && inputs.kind || (github.event_name == 'issues' && 'issue' || 'pr') }}
+          number: ${{ inputs.number != '' && inputs.number || (github.event_name == 'issues' && github.event.issue.number || github.event.pull_request.number) }}
           project-url: ${{ vars.PROJECT_URL }}

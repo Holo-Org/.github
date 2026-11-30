@@ -7,8 +7,22 @@ on:
     types: [opened, reopened, closed, ready_for_review, converted_to_draft, synchronize]
   pull_request_review:
     types: [submitted, dismissed]
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: Sync one item on demand
+        required: true
+        type: choice
+        options: [issue, pr]
+      number:
+        description: Its number
+        required: true
+        type: string
 
 jobs:
   sync:
     uses: Holo-Org/.github/.github/workflows/project-sync.yml@main
+    with:
+      kind: ${{ inputs.kind || '' }}
+      number: ${{ inputs.number || '' }}
     secrets: inherit
