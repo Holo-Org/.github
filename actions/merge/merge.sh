@@ -71,9 +71,11 @@ list it. Nothing here can tell which layers come below it, so the merge is
 refused rather than guessed at."
 	fi
 	if [ -n "$blockers" ]; then
+		count=$(grep -c . <<<"$blockers")
+		[ "$count" = 1 ] && plural=layer || plural=layers
 		refuse "This is not the lowest unmerged layer of stack #$stack. Merging it would
-land $(grep -c . <<<"$blockers") layer(s) below it as well, all carrying this
-commit's message. Merge #$(head -1 <<<"$blockers") first."
+land the $count $plural below it as well, all carrying this commit's message.
+Merge #$(head -1 <<<"$blockers") first."
 	fi
 fi
 
