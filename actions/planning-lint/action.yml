@@ -1,0 +1,24 @@
+name: Lint a repository's planning
+description: >-
+  Reports the planning contradictions nobody notices by hand: an overdue
+  milestone, an issue targeted after its own milestone's due date, and a
+  hierarchy level the sub-issue graph disagrees with. Closes the milestones
+  whose last issue has closed.
+
+inputs:
+  token:
+    description: >-
+      Installation token for the organisation's planning app. Reading issue
+      field values needs organisation access, and closing a milestone needs
+      issues write.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Check the planning
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+      run: bash "$GITHUB_ACTION_PATH/lint.sh"
