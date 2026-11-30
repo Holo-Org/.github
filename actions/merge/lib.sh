@@ -161,6 +161,18 @@ coauthors() {
 	' "$1"
 }
 
+# latest_runs <check-runs-json> prints, as a JSON array, the one run per check
+# name that started most recently.
+#
+# A commit accumulates a check run per event, so re-running a check, or a second
+# event cancelling the first, leaves the earlier result attached to that same
+# commit for ever. Judging every run would let one superseded failure or
+# cancellation refuse the merge permanently, which is why GitHub's own
+# required-check evaluation reads only the latest run per name.
+latest_runs() {
+	jq -c '[ group_by(.name)[] | sort_by(.started_at // "", .id) | last ]' <<<"$1"
+}
+
 # stack_blockers <stack-json> <pull-request> prints the number of every layer
 # below this one that has not merged, lowest first, and returns 1 when the pull
 # request is not in the stack at all. Nothing printed means this is the lowest

@@ -275,5 +275,51 @@ check 'async: failed means failed' failed "$(async_verdict failed)"
 check 'async: enqueued is queued, never merged' queued "$(async_verdict enqueued)"
 check 'async: anything else is unknown' unknown "$(async_verdict surprise)"
 
+# --- the latest run per check name ---------------------------------------
+
+# A commit keeps every run ever attached to it, so the gate has to pick.
+runs=$(
+	cat <<'JSON'
+[ { "name": "lint",  "id": 1, "started_at": "2026-11-30T10:00:00Z", "status": "completed", "conclusion": "failure" },
+  { "name": "lint",  "id": 2, "started_at": "2026-11-30T10:05:00Z", "status": "completed", "conclusion": "success" },
+  { "name": "build", "id": 3, "started_at": "2026-11-30T10:01:00Z", "status": "completed", "conclusion": "success" } ]
+JSON
+)
+
+check 'runs: one per name survives' 2 \
+	"$(latest_runs "$runs" | jq 'length')"
+check 'runs: the newer lint wins, so the stale failure is dropped' success \
+	"$(latest_runs "$runs" | jq -r '.[] | select(.name == "lint") | .conclusion')"
+check 'runs: the other name is kept' success \
+	"$(latest_runs "$runs" | jq -r '.[] | select(.name == "build") | .conclusion')"
+
+# The API does not promise an order, so the newest must win either way round.
+reversed=$(jq -c 'reverse' <<<"$runs")
+check 'runs: order in the response does not matter' success \
+	"$(latest_runs "$reversed" | jq -r '.[] | select(.name == "lint") | .conclusion')"
+
+# This is the case that refused a merge for good: two events in the same second,
+# the first run cancelled by the second.
+cancelled=$(
+	cat <<'JSON'
+[ { "name": "lint", "id": 1, "started_at": "2026-11-30T10:00:00Z", "status": "completed", "conclusion": "cancelled" },
+  { "name": "lint", "id": 2, "started_at": "2026-11-30T10:00:00Z", "status": "completed", "conclusion": "success" } ]
+JSON
+)
+check 'runs: a cancellation in the same second loses to the later id' success \
+	"$(latest_runs "$cancelled" | jq -r '.[0].conclusion')"
+
+# A newer run still going must keep the gate waiting, not pass on an old success.
+still_going=$(
+	cat <<'JSON'
+[ { "name": "lint", "id": 1, "started_at": "2026-11-30T10:00:00Z", "status": "completed", "conclusion": "success" },
+  { "name": "lint", "id": 2, "started_at": "2026-11-30T10:05:00Z", "status": "in_progress", "conclusion": null } ]
+JSON
+)
+check 'runs: a newer unfinished run is the one that counts' in_progress \
+	"$(latest_runs "$still_going" | jq -r '.[0].status')"
+
+check 'runs: no runs at all yields an empty array' 0 "$(latest_runs '[]' | jq 'length')"
+
 printf '\n%d passed, %d failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]

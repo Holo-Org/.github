@@ -89,8 +89,13 @@ title=$(check_title "$(jq -r '.title' <<<"$pr")" "$PR") || refuse "$title"
 
 # Nothing merges over a check that is red or still running. This is the bot's
 # own rule, the same in every repository, whatever the rulesets happen to say.
+#
+# Only the latest run per check name counts. A commit keeps every run ever
+# attached to it, so a re-run that goes green, or a second event that cancels
+# the first, would otherwise leave a dead result refusing the merge for ever.
 runs=$(gh api --paginate "repos/$GH_REPO/commits/$head/check-runs" \
 	--jq '.check_runs[]' | jq -s '.') || exit 1
+runs=$(latest_runs "$runs")
 pending=$(jq -r '[.[] | select(.status != "completed") | .name] | join(", ")' <<<"$runs")
 [ -z "$pending" ] || refuse "These checks have not finished yet: $pending."
 unhappy=$(jq -r '
