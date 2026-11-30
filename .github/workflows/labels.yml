@@ -1,0 +1,11 @@
+name: Labels
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/labels.yml', 'planning/labels.yml']
+  workflow_dispatch:
+
+jobs:
+  sync:
+    uses: ./.github/workflows/label-sync.yml

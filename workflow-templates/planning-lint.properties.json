@@ -1,0 +1,6 @@
+{
+  "name": "Lint the planning",
+  "description": "Reports an overdue milestone, an issue targeted after its milestone's due date and a hierarchy level the sub-issue graph disagrees with, and closes the milestones that have emptied.",
+  "iconName": "octicon milestone",
+  "categories": ["Automation"]
+}

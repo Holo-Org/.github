@@ -26,17 +26,27 @@ milestone_kinds:
   - Defence   # a school defence; the date cannot move, so cut scope instead
   - Release   # a major release; the date may move, the scope is the point
 
-# Hierarchy levels, in order, and the issue-template title prefix that each one
-# is created with. A markdown template cannot set an issue field, so the prefix
-# is what tells the automation which level to set.
+# Hierarchy levels, in order, with the issue-template title prefix each one is
+# created with and the levels it may hold as sub-issues. A markdown template
+# cannot set an issue field, so the prefix is what tells the automation which
+# level to set, and the children are what the planning lint checks the
+# sub-issue graph against.
+#
+# A level with no children is a leaf: it gets a branch and a pull request, and
+# nothing hangs below it.
 hierarchy:
   - level: Initiative
     prefix: "[Initiative]: "
+    children: [Epic]
   - level: Epic
     prefix: "[Epic]: "
+    children: [Feature, Story]
   - level: Feature
     prefix: "[Feature]: "
+    children: []
   - level: Story
     prefix: "[Story]: "
+    children: [Task]
   - level: Task
     prefix: "[Task]: "
+    children: []
