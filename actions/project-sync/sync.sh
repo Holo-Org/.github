@@ -58,7 +58,7 @@ fi
 # to the wrong one.
 option_id() {
 	local id
-	id=$(name="$1" jq -r '.data.organization.projectV2.field.options[]
+	id=$(name="$1" jq -r '.data.organization.projectV2.status.options[]
     | select(.name == env.name) | .id' <<<"$board")
 	if [ -z "$id" ]; then
 		printf '::error::project #%s has no Status option %s\n' "$project" "$1" >&2
