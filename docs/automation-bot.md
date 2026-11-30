@@ -187,9 +187,15 @@ would have seen nothing at all.
 
 ## Stacked pull requests
 
-GitHub's *stacks*, a chain of pull requests registered as one object, generally
-available since 2026-10-06, cannot be merged a layer at a time. Measured twice
-on 2026-10-29, with a two-pull-request stack whose base branch carried the lock:
+GitHub's *stacks* are a chain of pull requests registered as one object,
+generally available since 2026-10-06. They **can** be merged a layer at a time,
+measured on 2026-11-30 and written up below. An earlier measurement said
+otherwise and was wrong; both are kept, because the disagreement is the useful
+part.
+
+### Measured on 2026-10-29, and since contradicted
+
+With a two-pull-request stack whose base branch carried the lock:
 
 1. `gh pr merge --admin` refuses outright, and says why:
 
@@ -215,6 +221,38 @@ on 2026-10-29, with a two-pull-request stack whose base branch carried the lock:
 `gh stack merge` *can* merge up to a chosen layer, but it states that "bypassing
 merge requirements is not supported for stacks", so it cannot write to a locked
 branch.
+
+Findings 2 and 3 did not reproduce. Finding 1 did.
+
+### Measured again on 2026-11-30, and this is the one to trust
+
+Same shape: a two-layer registered stack, `main` carrying the lock with the app
+as its only bypass actor, every call made with the app's own installation token
+from a workflow, since its private key exists nowhere else.
+
+1. **An app installation token acting as a bypass actor does satisfy
+   `bypass_rules: true` on a stack member.** The call returned `202` with
+   `status: "pending"`, and the first poll six seconds later returned
+   `merged`. This was the open question, and the answer is yes.
+2. **A call on the lowest unmerged layer merges that layer alone.** One commit
+   landed, not two. The layer above stayed open.
+3. **Each layer carries its own message.** The bottom landed as
+   `probe: the bottom layer only` and the top, merged separately, as
+   `probe: the top layer, with its own message`, each with its own body.
+4. **The layers above are rebased automatically, but not instantly.** Right
+   after the merge the top layer's head was unchanged; about a minute later it
+   had been retargeted to `main` and rebased onto it, with one commit and one
+   changed file. No trace of the layer below leaked into its diff.
+5. **Positions do not renumber.** After the bottom layer merged, the top one was
+   still `position: 2 of 2`, and the merged layer stayed in the stack with its
+   `merged_at` set. A bot that refuses anything but `position: 1` would refuse
+   the second layer for ever.
+6. `mergeable_state` was `blocked` throughout, as it always is on a locked
+   branch, which is why it cannot be the gate.
+
+So `/merge` can be rewritten to accept a stack member, and the condition is
+**every layer below this one is merged**, read from the stack's own
+`pull_requests` array.
 
 ### What the documentation establishes
 
