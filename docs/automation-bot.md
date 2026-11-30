@@ -285,7 +285,7 @@ changed. Re-measure before rewriting `/merge`.
 
 ### Rules for a bot that merges stacks
 
-Read `stack` on the pull request. It is `null` for a standalone one, and
+These are what `/merge` implements. Read `stack` on the pull request. It is `null` for a standalone one, and
 otherwise carries `position`, `size` and `base.ref`. Then:
 
 - Refuse unless `position` is 1. From a mid-stack merge GitHub lands every

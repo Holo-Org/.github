@@ -161,6 +161,39 @@ coauthors() {
 	' "$1"
 }
 
+# stack_blockers <stack-json> <pull-request> prints the number of every layer
+# below this one that has not merged, lowest first, and returns 1 when the pull
+# request is not in the stack at all. Nothing printed means this is the lowest
+# unmerged layer, which may be merged on its own.
+#
+# The test is on merged_at and not on position, because positions do not
+# renumber when a layer lands: the second layer of a two-layer stack stays at
+# position 2 with the merged one still listed. Measured; see automation-bot.md.
+stack_blockers() {
+	local idx
+	idx=$(jq -r --argjson me "$2" '.pull_requests | map(.number) | index($me) // "null"' <<<"$1")
+	if [ "$idx" = null ]; then
+		return 1
+	fi
+	jq -r --argjson i "$idx" '
+		.pull_requests[:$i] | map(select(.merged_at == null) | .number) | .[]' <<<"$1"
+}
+
+# async_verdict <status> prints what the asynchronous merge result means:
+# wait, merged, queued, failed, or unknown.
+#
+# enqueued is final for the request and is not a merge: the queue can still
+# eject the pull request, so it is reported as queued and never as merged.
+async_verdict() {
+	case "$1" in
+	pending) printf 'wait\n' ;;
+	merged) printf 'merged\n' ;;
+	enqueued) printf 'queued\n' ;;
+	failed) printf 'failed\n' ;;
+	*) printf 'unknown\n' ;;
+	esac
+}
+
 # commit_body <summary> <issue-trailer> <coauthor-trailers> prints the body.
 commit_body() {
 	printf '%s\n\n%s\n' "$1" "$2"
