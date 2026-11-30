@@ -148,20 +148,19 @@ two-digit pull request number but not a four-digit one.
 
 ## Limitations
 
-- Registered GitHub stacks cannot be merged. The asynchronous merge API,
-  which is the only one that will touch a stack, merges every layer at once and
-  puts the one supplied message on every resulting commit. A chain of ordinary
-  pull requests is not a stack and merges normally.
+- Registered GitHub stacks are refused, and that is now a gap rather than a
+  limitation. A stack can be merged a layer at a time, with each layer carrying
+  its own commit message, on a locked branch, using the app's own token.
+  Measured on 2026-11-30 and written up in
+  [`automation-bot.md`](automation-bot.md); the refusal stands only until the
+  command is rewritten around it.
 
-  This is probably out of date. GitHub now documents that `merge-async`
-  *"includes all open downstack pull requests"*, which means a call on the lowest
-  layer should include no other. It also documents that bypass works on *"the
-  lowest unmerged pull request in a stack"*, and that the remaining layers are
-  rebased automatically once the bottom one merges. If that holds, `/merge`
-  should refuse only a layer that is not the bottom one. Two things stay
-  undocumented, so the refusal stands until they are measured here: whether an
-  app installation token counts as the bypass actor, and whether the automatic
-  rebase finishes before the next call.
+  The condition to check is that every layer below the one being merged is
+  already merged. Positions do not renumber when a layer lands, so the second
+  layer of a two-layer stack stays at `position: 2` and a test on `position: 1`
+  would refuse it for ever.
+
+  A chain of ordinary pull requests is not a stack and merges normally.
 - A pull request whose own branch changes the command is awkward to test.
   `issue_comment` fires for the copy of the workflow on the default branch, so
   a change to `/merge` itself cannot be exercised by commenting on the pull
