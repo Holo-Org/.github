@@ -74,18 +74,32 @@ New workflow:
 | `.github/workflows/labels.yml` | Applies the label vocabulary |
 | `.github/workflows/lint-pr.yml` | Checks a pull request against the conventions |
 | `.github/workflows/project-sync.yml` | Keeps the board in step |
+| `.github/workflows/planning-lint.yml` | Reports the planning contradictions, nightly |
 
 Plus `.github/labels.yml` holding that repository's components, and
 `PROJECT_URL` if its board is not named after it. A workflow file only fires
 once it is on the default branch, so the first one lands through a pull request
 like anything else.
 
-## Not wired up yet
+## What the nightly lint does
 
-The nightly planning lint: closing a milestone whose last issue has closed,
-reporting an overdue `Defence:` milestone as an error and a `Release:` one as a
-warning, an issue whose `Target date` falls after its milestone's due date, and
-a `Hierarchy` level that contradicts the sub-issue graph.
+Once a day it looks for the contradictions nobody notices by hand:
+
+- A milestone whose last issue has closed. It closes it.
+- An overdue milestone. A `Defence:` one fails the job, since its date cannot
+  move and the answer is to cut scope. A `Release:` one is a warning, since its
+  date may move.
+- An issue whose `Target date` falls after its milestone's due date, which says
+  the interim date it set itself is later than the deadline it is working
+  towards.
+- A `Hierarchy` level the sub-issue graph disagrees with, such as an `Epic`
+  under a `Task`. The legal children of each level are in
+  [`planning/conventions.yml`](../planning/conventions.yml), so a level with
+  none is a leaf and nothing may hang below it.
+
+It runs on a schedule, so failing the job is how anybody finds out.
+
+## Not wired up yet
 
 `Priority` is set by hand. It is a reading of the dependency graph, so it could
 be computed, but not until dependency edges are recorded consistently enough to
