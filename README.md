@@ -16,8 +16,12 @@ Holo-Org organisation.
 | [`.github/workflows/merge.yml`](.github/workflows/merge.yml) | Reusable workflow behind the `/merge` command |
 | [`.github/workflows/label-sync.yml`](.github/workflows/label-sync.yml) | Reusable workflow that applies the label vocabulary to a repository |
 | [`.github/workflows/lint-pr.yml`](.github/workflows/lint-pr.yml) | Reusable workflow that checks a pull request against the conventions |
+| [`.github/workflows/project-sync.yml`](.github/workflows/project-sync.yml) | Reusable workflow that keeps a repository's board in step |
+| [`.github/workflows/planning-lint.yml`](.github/workflows/planning-lint.yml) | Reusable workflow that reports the planning contradictions nightly |
 | [`actions/merge`](actions/merge) | The composite action behind `/merge`, usable as a step on its own |
 | [`actions/lint-pr`](actions/lint-pr) | The composite action behind the pull request lint, which reuses the merge action's title rule |
+| [`actions/project-sync`](actions/project-sync) | The composite action that computes what the board shows |
+| [`actions/planning-lint`](actions/planning-lint) | The composite action behind the nightly planning lint |
 | [`workflow-templates`](workflow-templates) | Starter workflows offering the caller stubs from the Actions UI |
 | [`rulesets`](rulesets) | Ruleset definitions to apply to repositories in this organisation |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Lints this repository's own workflows, actions, shell, rulesets, templates and planning files, and runs the actions' tests |
