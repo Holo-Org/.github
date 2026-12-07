@@ -75,3 +75,16 @@ app from being a way around review.
 See [docs/rulesets.md](docs/rulesets.md) for what each one contains and the order
 to apply them in, and [docs/automation-bot.md](docs/automation-bot.md) for the
 app itself and the permissions it needs.
+
+## Reporting a vulnerability
+
+Report it privately, through
+[Report a vulnerability](https://github.com/Holo-Org/.github/security/advisories/new)
+on this repository's Security tab, which opens a draft advisory only the
+maintainers can read. Do not open a public issue or pull request about it. A
+flaw here can reach every repository that calls these workflows, and the
+organisation secrets they are given.
+
+This is a section rather than a `SECURITY.md` on purpose: GitHub would use a
+`SECURITY.md` in this repository, wherever it sits, as the policy of every
+repository in the organisation that has none of its own.
