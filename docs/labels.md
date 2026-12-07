@@ -9,9 +9,11 @@ Four namespaces, which GitHub sorts alphabetically into one flat list.
 
 ## `release:` on pull requests only
 
-`major`, `minor`, `patch`. Marks the version bump a merge should cause. The
-release workflow reads it from the merged pull request, takes the largest where
-several apply, and tags. No label, no release.
+`major`, `minor`, `patch`. Marks the version bump a merge should cause, so a
+pull request carries at most one: where several apply, keep the largest, and the
+lint refuses a second. A release workflow is to read it from the merged pull
+request and tag; none exists yet, so until one does the label records the bump
+for whoever tags by hand. No label, no release.
 
 This is how minor and patch releases happen: continuously, out of merged pull
 requests. Only a major release gets a milestone.
