@@ -52,6 +52,16 @@ Apply `restrict updates` **last**, once `/merge` works in that repository. The
 lock stops everyone merging, so a repository locked before the command works
 cannot be merged into at all.
 
+The merge job runs in the calling repository's `merge` environment, which
+GitHub creates empty the first time the job runs, so the organisation secret
+and variable serve it as before. A repository can keep the key from every other
+workflow, including one a pull request adds: give its `merge` environment a
+deployment branch rule for its default branch alone, hold the key as the
+environment's `MERGE_APP_PRIVATE_KEY` secret and the client id as its
+`MERGE_APP_CLIENT_ID` variable, and drop the repository from the organisation
+secret's and variable's selected repositories. `/merge` runs on the default
+branch, so it passes the rule; a manual run from another branch does not.
+
 ## Per-repository setup
 
 Add `.github/workflows/merge.yml`:
