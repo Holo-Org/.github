@@ -14,9 +14,12 @@ on:
       MERGE_APP_PRIVATE_KEY:
         description: >-
           Private key of the organisation's automation app. Its client id comes
-          from the MERGE_APP_CLIENT_ID organisation variable, which a called
-          workflow reads for itself.
-        required: true
+          from the MERGE_APP_CLIENT_ID variable, which a called workflow reads
+          for itself. Either may live in the caller's merge environment rather
+          than the organisation, which is why the key is not required here: an
+          environment-only secret may not count as passed, and a missing key
+          still fails loudly when the token is minted.
+        required: false
 
 jobs:
   merge:
@@ -26,6 +29,13 @@ jobs:
        startsWith(github.event.comment.body, '/merge'))
     runs-on: ubuntu-24.04
     permissions: {}
+    # The caller's merge environment, created empty on first use. A repository
+    # that limits it to its default branch keeps the key from every workflow
+    # a pull request could change. deployment: false reads its secrets and
+    # variables without posting a deployment to the pull request.
+    environment:
+      name: merge
+      deployment: false
     concurrency:
       group: merge-${{ github.repository }}-${{ github.event.issue.number }}${{ inputs.pull-request }}
       cancel-in-progress: false
