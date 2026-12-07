@@ -119,6 +119,7 @@ summary=$(section '## Summary' <<<"$body")
 	"The Summary section is empty, and it becomes the commit body, so there is
 nothing to merge with."
 
+several=$(one_issue "$body") || refuse "$several"
 reference=$(issue_ref "$(section '## Related issue' <<<"$body")") || refuse "$reference"
 
 commits=$(mktemp)

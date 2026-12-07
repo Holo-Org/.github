@@ -87,6 +87,7 @@ pull request, including its own.
 | The title is not `<area>: <subject>`, has a double space, or does not end in a letter or digit | The commit convention |
 | A check has not finished, or did not pass | The bot's own rule, the same in every repository whatever its rulesets say |
 | `## Summary` is empty | It becomes the commit body |
+| The description names more than one issue with a closing keyword or `Part of` | A pull request closes exactly one issue. GitHub closes whatever the description names, and the Summary's keywords close issues again from the commit on the default branch, so the whole description is read, not only `## Related issue` |
 | `## Related issue` has no `Closes #123` or `Part of #123` | Required by the template, and an empty `Closes #` is refused rather than ignored |
 | GitHub refused the merge | A requirement is unmet. The pull request's own merge box names it, so the comment does not try to |
 
