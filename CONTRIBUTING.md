@@ -90,7 +90,9 @@ Split it.
 ### Pull requests
 
 A pull request closes exactly one issue. If yours would close two, it is two
-pull requests, either independent or one on top of the other.
+pull requests, either independent or one on top of the other. The lint and
+`/merge` refuse a description that names a second issue with a closing keyword
+or `Part of`, anywhere in it; mention another issue as `see #123` instead.
 
 It also carries one `component:` label. A change touching two components is two
 concerns, and the usual answer is a stack: a chain of pull requests, one layer

@@ -114,6 +114,49 @@ check 'issue: a good reference returns zero' 0 $?
 issue_ref 'nothing' >/dev/null
 check 'issue: a bad reference returns one' 1 $?
 
+# --- one issue per pull request ------------------------------------------
+
+check 'refs: every closing keyword GitHub reads, colons and case included' \
+	'#1
+#2
+#3
+#4
+#5
+#6
+#7
+#8
+#9' \
+	"$(issue_refs 'close #1, closes #2, Closed #3, fix #4, FIXES #5, fixed: #6,
+resolve #7, Resolves:#8 and part of #9')"
+
+check 'refs: another repository is its own issue' 'holo-org/area#12' \
+	"$(issue_refs 'Fixes Holo-Org/Area#12')"
+
+check 'refs: the same issue twice is one' '#37' \
+	"$(issue_refs 'Closes #37, as the summary says: closes #37')"
+
+check 'refs: a bare mention and a word ending in a keyword are not references' '' \
+	"$(issue_refs 'See #14, which prefixes #15 and enclosed #16.')"
+
+check 'one: a single issue passes' '' \
+	"$(one_issue "$(strip_comments <"$work/template.md")")"
+
+check 'one: a second issue in the Summary is refused' \
+	'The description names #37, #40, and a pull request closes exactly one issue. Split it, or mention the others without a closing keyword, such as `see #123`.' \
+	"$(one_issue "$(strip_comments <"$work/template.md" | sed 's/configuration file instead/configuration file instead, which fixes #40/')")"
+
+check 'one: two under Related issue are refused, not cut to the first' \
+	'The description names #3, #5, and a pull request closes exactly one issue. Split it, or mention the others without a closing keyword, such as `see #123`.' \
+	"$(one_issue $'## Related issue\n\nCloses #3\nCloses #5')"
+
+check 'one: a guidance comment naming issues does not count' '' \
+	"$(one_issue "$(strip_comments <<<$'<!-- Closes #1, fixes #2 -->\nCloses #3')")"
+
+one_issue 'Closes #1' >/dev/null
+check 'one: a single issue returns zero' 0 $?
+one_issue 'Closes #1, fixes #2' >/dev/null
+check 'one: two issues return one' 1 $?
+
 # --- the title -----------------------------------------------------------
 
 # The convention's limit is 85 columns on the commit title, so the pull

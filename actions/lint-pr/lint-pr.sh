@@ -92,6 +92,10 @@ Use \`Closes #123\` on a single pull request, or on the last layer of a stack.
 Use \`Part of #123\` on every other layer, so the issue closes once."
 fi
 
+if ! out=$(one_issue "$body"); then
+	fail "**More than one issue.** $out"
+fi
+
 # --- the labels ----------------------------------------------------------
 
 if ! out=$(check_release "$labels"); then

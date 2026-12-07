@@ -116,6 +116,29 @@ issue_ref() {
 	return 1
 }
 
+# issue_refs <text> prints each distinct issue that a closing keyword or "part
+# of" names, one per line, lowercased: `#12`, or `owner/repo#12` for another
+# repository. GitHub closes an issue on close, fix or resolve in any tense, in
+# any case, with or without a colon, and across repositories.
+issue_refs() {
+	grep -oiE '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?|part[[:space:]]+of)[[:space:]]*:?[[:space:]]*([[:alnum:]_.-]+/[[:alnum:]_.-]+)?#[0-9]+' <<<"$1" |
+		grep -oE '([[:alnum:]_.-]+/[[:alnum:]_.-]+)?#[0-9]+$' |
+		tr '[:upper:]' '[:lower:]' | sort -u
+}
+
+# one_issue <body> prints why the body names more than one issue and returns 1.
+# The whole body counts, not only Related issue: GitHub closes whatever the
+# description names, and the Summary becomes the commit body, whose keywords
+# close issues again once it lands on the default branch.
+one_issue() {
+	local refs
+	refs=$(issue_refs "$1")
+	[ "$(grep -c . <<<"$refs")" -le 1 ] && return 0
+	printf 'The description names %s, and a pull request closes exactly one issue. Split it, or mention the others without a closing keyword, such as `see #123`.\n' \
+		"$(paste -sd ',' - <<<"$refs" | sed 's/,/, /g')"
+	return 1
+}
+
 # coauthors <commits-json> <pull-request-author> prints one Co-authored-by
 # trailer per other person who wrote part of the branch, in the order first
 # seen.
