@@ -157,6 +157,63 @@ check 'ref: case does not matter' 'closes 9' "$(closing_ref 'closes #9')"
 check 'ref: none yields nothing' '' "$(closing_ref 'no reference here')"
 check 'ref: an empty Closes yields nothing' '' "$(closing_ref 'Closes #')"
 
+# --- the chain of issues in a stack --------------------------------------
+
+# Issue 3 is blocked by 2, and 2 by 1. 5 and 6 block each other. Reading 9 fails.
+# shellcheck disable=SC2329
+blockers_of() {
+	case "$1" in
+	3) echo 2 ;;
+	2) echo 1 ;;
+	5) echo 6 ;;
+	6) echo 5 ;;
+	9) return 1 ;;
+	esac
+}
+# shellcheck disable=SC2329
+body_of() {
+	case "$1" in
+	40) printf '## Related issue\n\n%s\n' "$bottom" ;;
+	41) printf '## Related issue\n\n%s\n' "$middle" ;;
+	*) return 1 ;;
+	esac
+}
+stack='{ "pull_requests": [ { "number": 40, "merged_at": "2026-11-30T14:00:16Z" },
+	{ "number": 41 }, { "number": 42 } ] }'
+
+check 'below: nearest first, merged layers included' '41
+40' "$(layers_below "$stack" 42)"
+check 'below: nothing is below the bottom' '' "$(layers_below "$stack" 40)"
+
+depends_on 3 2
+check 'depends: directly' 0 $?
+depends_on 3 1
+check 'depends: through another issue' 0 $?
+depends_on 1 3
+check 'depends: not the other way round' 1 $?
+depends_on 5 1
+check 'depends: a cycle ends' 1 $?
+depends_on 9 1
+check 'depends: a graph that cannot be read is neither' 2 $?
+
+bottom='Closes #1' middle='Closes #2'
+check 'chain: each issue blocked by the one below passes' '' "$(check_stack_issue "$stack" 42 3)"
+check 'chain: the bottom layer has nothing to follow' '' "$(check_stack_issue "$stack" 40 7)"
+
+middle='No issue: a typo'
+check 'chain: a layer with no issue is passed over' '' "$(check_stack_issue "$stack" 42 2)"
+
+middle='Part of #2'
+check 'chain: layers for the same issue pass' '' "$(check_stack_issue "$stack" 42 2)"
+check 'chain: an unrelated issue is refused' \
+	'This layer is for #7 and the one below it, #41, is for #2, which does not block it. If the work does depend on it, record that: `gh issue edit 7 --add-blocked-by 2`. If not, take this pull request out of the stack.' \
+	"$(check_stack_issue "$stack" 42 7)"
+check_stack_issue "$stack" 42 7 >/dev/null
+check 'chain: an unrelated issue returns one' 1 $?
+check 'chain: a graph that cannot be read is refused' \
+	'Reading what blocks #9 failed, so the stack could not be checked.' \
+	"$(check_stack_issue "$stack" 42 9)"
+
 # --- one-line lists ------------------------------------------------------
 
 check 'commas: a list becomes one line' 'a, b, c' "$(commas <<<"$(printf 'a\nb\nc')")"
