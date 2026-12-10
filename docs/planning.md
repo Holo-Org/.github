@@ -39,7 +39,7 @@ A reported issue is a request, and it stays one. When you decide to act on it:
 
 The report closes when its last child closes. Nothing is retyped, so a `Bug`
 keeps its `Kind` and `Origin`, the reporter's thread stays where the outcome is
-discussed, and the rule that a pull request closes exactly one issue stays true.
+discussed, and the rule that a pull request closes at most one issue stays true.
 The pull request closes the `Agile` task, not the report.
 
 This is also why `Bug` and `Improvement` carry no dates. They are not

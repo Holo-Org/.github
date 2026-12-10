@@ -84,15 +84,21 @@ if [ -z "$(section '## Summary' <<<"$body")" ]; then
 sentences on what the change does and why it is right, wrapped at 85 columns."
 fi
 
-if ! out=$(issue_ref "$(section '## Related issue' <<<"$body")"); then
-	fail "**The Related issue section.** $out
+related=$(section '## Related issue' <<<"$body")
+if ! reference=$(issue_ref "$related"); then
+	fail "**The Related issue section.** $reference
 
 Use \`Closes #123\` on a single pull request, or on the last layer of a stack.
-Use \`Part of #123\` on every other layer, so the issue closes once."
+Use \`Part of #123\` on every other layer, so the issue closes once.
+Use \`No issue: <reason>\` when nobody reported or planned the change, instead of
+opening an issue for the lint."
+	reference=""
+elif [ -z "$reference" ]; then
+	printf '::notice::no issue: %s\n' "$(no_issue_reason "$related")"
 fi
 
 if ! out=$(one_issue "$body"); then
-	fail "**More than one issue.** $out"
+	fail "**The issues it names.** $out"
 fi
 
 # --- the labels ----------------------------------------------------------
