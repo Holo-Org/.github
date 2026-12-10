@@ -12,6 +12,19 @@ set -uo pipefail
 
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
+body_of() {
+	gh api "repos/$GH_REPO/pulls/$1" --jq '.body // ""'
+}
+
+# An issue can be blocked by one in another repository, whose number means
+# nothing here.
+blockers_of() {
+	gh api --paginate "repos/$GH_REPO/issues/$1/dependencies/blocked_by" |
+		repo="/repos/$GH_REPO" jq -r '.[]
+			| select(.repository_url | ascii_downcase | endswith(env.repo | ascii_downcase))
+			| .number'
+}
+
 # GH_TOKEN, GH_REPO and PR come from action.yml. The planning files travel with
 # this action: GitHub checks out the whole repository that holds it, so they sit
 # two levels up from the action's own directory and need no checkout of their
@@ -88,8 +101,8 @@ related=$(section '## Related issue' <<<"$body")
 if ! reference=$(issue_ref "$related"); then
 	fail "**The Related issue section.** $reference
 
-Use \`Closes #123\` on a single pull request, or on the last layer of a stack.
-Use \`Part of #123\` on every other layer, so the issue closes once.
+Use \`Closes #123\` on a single pull request, or on the last layer for that issue
+in a stack. Use \`Part of #123\` on every other layer, so the issue closes once.
 Use \`No issue: <reason>\` when nobody reported or planned the change, instead of
 opening an issue for the lint."
 	reference=""
@@ -99,6 +112,15 @@ fi
 
 if ! out=$(one_issue "$body"); then
 	fail "**The issues it names.** $out"
+fi
+
+stack=$(jq -r '.stack.number // ""' <<<"$pr")
+if [ -n "$stack" ] && [ -n "$reference" ]; then
+	if ! members=$(gh api "repos/$GH_REPO/stacks/$stack"); then
+		fail "**The stack.** Reading stack #$stack failed, so its issues could not be checked."
+	elif ! out=$(check_stack_issue "$members" "$PR" "${reference##*#}"); then
+		fail "**The stack's issues.** $out"
+	fi
 fi
 
 # --- the labels ----------------------------------------------------------

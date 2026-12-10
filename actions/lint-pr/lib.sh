@@ -255,3 +255,68 @@ closing_ref() {
 	*) printf 'part-of %s\n' "${found##*#}" ;;
 	esac
 }
+
+# layers_below <stack-json> <pull-request> prints every layer under this one,
+# merged or not, nearest first.
+layers_below() {
+	jq -r --argjson me "$2" '
+		(.pull_requests | map(.number)) as $all
+		| ($all | index($me)) as $i
+		| if $i == null then empty else $all[:$i] | reverse | .[] end' <<<"$1"
+}
+
+# depends_on <issue> <other> returns 0 when the issue is blocked by the other,
+# directly or through further issues, 1 when it is not, and 2 when the graph
+# could not be read. The caller defines blockers_of <issue>, which prints the
+# issues blocking one.
+depends_on() {
+	local goal="$2" queue="$1" seen=" $1 " next issue blocker found
+	while [ -n "$queue" ]; do
+		next=
+		for issue in $queue; do
+			found=$(blockers_of "$issue") || return 2
+			for blocker in $found; do
+				[ "$blocker" != "$goal" ] || return 0
+				case "$seen" in
+				*" $blocker "*) continue ;;
+				esac
+				seen="$seen$blocker "
+				next="$next $blocker"
+			done
+		done
+		queue=${next# }
+	done
+	return 1
+}
+
+# check_stack_issue <stack-json> <pull-request> <issue> prints why the issue may
+# not follow that of the nearest layer below that has one and returns 1, or
+# prints nothing and returns 0. The caller defines blockers_of, as above, and
+# body_of <pull-request>, which prints a description.
+check_stack_issue() {
+	local stack="$1" pr="$2" issue="$3" layer body reference below
+	for layer in $(layers_below "$stack" "$pr"); do
+		if ! body=$(body_of "$layer"); then
+			printf 'Reading #%s, a layer below this one, failed, so the stack could not be checked.\n' "$layer"
+			return 1
+		fi
+		reference=$(issue_ref "$(strip_comments <<<"$body" | section '## Related issue')") || continue
+		[ -n "$reference" ] || continue
+		below=${reference##*#}
+		[ "$below" != "$issue" ] || return 0
+
+		depends_on "$issue" "$below"
+		case $? in
+		0) return 0 ;;
+		2) printf 'Reading what blocks #%s failed, so the stack could not be checked.\n' "$issue" ;;
+		*)
+			printf 'This layer is for #%s and the one below it, #%s, is for #%s, which does not block it. ' \
+				"$issue" "$layer" "$below"
+			printf 'If the work does depend on it, record that: `gh issue edit %s --add-blocked-by %s`. ' \
+				"$issue" "$below"
+			printf 'If not, take this pull request out of the stack.\n'
+			;;
+		esac
+		return 1
+	done
+}

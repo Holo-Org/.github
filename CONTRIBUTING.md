@@ -107,10 +107,8 @@ loosely related one. Open one when there is something to discuss, to schedule,
 or to leave for somebody else. The reviewer judges the reason.
 
 A pull request also carries one `component:` label. A change touching two
-components is two concerns, and the usual answer is a stack: a chain of pull
-requests, one layer per component, closing one issue between them. The topmost
-layer says `Closes #123` and every other says `Part of #123`, so the issue
-closes once, when the last layer lands.
+components is two concerns, and the usual answer is a stack, one layer per
+component, closing one issue between them.
 
 Where two components cannot land apart, such as a change and the single caller
 that would otherwise break, add a line to the description:
@@ -133,6 +131,34 @@ have to be spelled exactly:
 
 Guidance inside HTML comments is stripped, so leave the template's prompts in
 place.
+
+### Stacks
+
+A stack is a chain of pull requests, each based on the branch of the one below,
+registered with GitHub so that it rebases and retargets the rest when a layer
+lands. Build one to split a change by component, or to carry on working while
+the previous pull request is in review.
+
+Basing one branch on another is not enough to make a stack. Register it, bottom
+layer first:
+
+```bash
+gh stack link 41 42 43
+```
+
+Each layer follows the rules above, so each names one issue or none:
+
+- Where several layers share an issue, the topmost of them says `Closes #123`
+  and the others `Part of #123`, so the issue closes once.
+- Where the issue changes from one layer to the next, the upper one has to be
+  blocked by the lower one, directly or through other issues. Record it with
+  `gh issue edit <upper> --add-blocked-by <lower>`. If neither waits on the
+  other, the pull requests do not belong in one stack.
+- A layer with `No issue:` can sit anywhere. The layers around it are compared
+  as if it were not there.
+
+Linking a stack does not run the lint again, so a chain it refuses may only show
+up at the next push, edit or label, or when GitHub rebases the layer.
 
 ### Merging
 

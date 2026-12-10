@@ -16,8 +16,9 @@
 
 <!-- One of these three, replacing the line below:
 
-     "Closes #123" on a single pull request, or on the last layer of a stack.
-     "Part of #123" on every other layer, so the issue closes once.
+     "Closes #123" on a single pull request, or on the last layer of a stack
+     that is for that issue.
+     "Part of #123" on the layers under it, so the issue closes once.
      "No issue: <reason>" when nobody reported or planned this change. Do not
      open an issue only to fill this in. -->
 

@@ -118,9 +118,17 @@ it has merged. `/merge` reads the stack, and refuses with the number of the laye
 to merge first when something below is still open. Each layer lands as its own
 squash commit with its own message, composed from its own pull request.
 
+The layers may close different issues, as long as those issues depend on each
+other; [CONTRIBUTING.md](../CONTRIBUTING.md#stacks) has the rule. `/merge` does
+not check it. The pull request lint does, and it runs again on each layer when
+GitHub rebases it, so it has always judged a layer in its stack by the time that
+layer can merge. That holds only where the lint is a required check; see
+[rulesets.md](rulesets.md).
+
 Two things worth knowing while working through a stack. The layers above are
-rebased onto the base branch automatically after one lands, but it takes about a
-minute, so a second `/merge` straight away may act on a stale head. And
+rebased onto the base branch automatically after one lands, within seconds when
+measured but with no promise from GitHub, and their checks then start again, so
+a second `/merge` straight away is likely to be refused. And
 positions never renumber, so the top layer of a two-layer stack stays at
 `position: 2` after the bottom one merges; it is `merged_at` on the layers below
 that decides, not the position.
@@ -128,7 +136,7 @@ that decides, not the position.
 A chain of ordinary pull requests, one based on another's head without `gh
 stack`, is not a stack. It has `stack: null` and merges through the synchronous
 path like any other pull request, which also means nothing rebases the dependent
-branches for you.
+branches for you. `gh stack link` turns one into a stack.
 
 ## The manual fallback
 
