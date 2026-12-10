@@ -72,8 +72,8 @@ issue_trailer() {
 	found=$(grep -oiE '(closes|part of)[[:space:]]+#[0-9]+' <<<"$1" | head -1 || true)
 	[ -n "$found" ] || return 0
 	case "$found" in
-	[Cc]loses*) printf 'Closes #%s\n' "${found##*#}" ;;
-	*) printf 'Part of #%s\n' "${found##*#}" ;;
+	[Pp]*) printf 'Part of #%s\n' "${found##*#}" ;;
+	*) printf 'Closes #%s\n' "${found##*#}" ;;
 	esac
 }
 

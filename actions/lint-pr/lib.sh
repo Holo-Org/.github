@@ -251,8 +251,8 @@ closing_ref() {
 	found=$(grep -oiE '(closes|part of)[[:space:]]+#[0-9]+' <<<"$1" | head -1 || true)
 	[ -n "$found" ] || return 0
 	case "$found" in
-	[Cc]loses*) printf 'closes %s\n' "${found##*#}" ;;
-	*) printf 'part-of %s\n' "${found##*#}" ;;
+	[Pp]*) printf 'part-of %s\n' "${found##*#}" ;;
+	*) printf 'closes %s\n' "${found##*#}" ;;
 	esac
 }
 
