@@ -14,8 +14,12 @@
 
 ## Related issue
 
-<!-- "Closes #123" on a single pull request, or on the last layer of a stack.
-     "Part of #123" on every other layer, so the issue closes once. -->
+<!-- One of these three, replacing the line below:
+
+     "Closes #123" on a single pull request, or on the last layer of a stack.
+     "Part of #123" on every other layer, so the issue closes once.
+     "No issue: <reason>" when nobody reported or planned this change. Do not
+     open an issue only to fill this in. -->
 
 Closes #
 
@@ -28,7 +32,7 @@ Closes #
 
 <!-- Delete any line that does not apply to this change. -->
 
-- [ ] One `component:` label, matching a component on the linked issue
+- [ ] One `component:` label, matching a component on the linked issue, if any
 - [ ] Decisions the diff cannot show are in the Summary or an ADR
 - [ ] Coverage this change does not add is explained under Reviewer focus
 - [ ] Behaviour visible to users is described in the Summary

@@ -207,7 +207,7 @@ check 'issue: an empty Closes is refused, not ignored' \
 	'Related issue has a `Closes #` with no issue number.' \
 	"$(issue_ref 'Closes #')"
 check 'issue: no reference at all is refused' \
-	'Related issue must say `Closes #123` or `Part of #123`.' \
+	'Related issue must say `Closes #123`, `Part of #123`, or `No issue: <reason>`.' \
 	"$(issue_ref 'nothing here')"
 
 issue_ref 'Closes #12' >/dev/null
@@ -215,7 +215,25 @@ check 'issue: a good reference returns zero' 0 $?
 issue_ref 'nothing' >/dev/null
 check 'issue: a bad reference returns one' 1 $?
 
-# --- one issue per pull request ------------------------------------------
+issue_ref 'No issue: a typo in the README' >/dev/null
+check 'no issue: a reason is accepted' 0 $?
+check 'no issue: there is no trailer' '' "$(issue_ref 'No issue: a typo in the README')"
+check 'no issue: the reason is printed, trimmed and whatever the case' 'a typo: one word' \
+	"$(no_issue_reason '  no Issue :  a typo: one word  ')"
+check 'no issue: without a reason is refused' \
+	'Related issue says `No issue` without a reason. Write `No issue: <why none is needed>`.' \
+	"$(issue_ref 'No issue:')"
+check 'no issue: the bare words are refused the same way' \
+	'Related issue says `No issue` without a reason. Write `No issue: <why none is needed>`.' \
+	"$(issue_ref 'No issue')"
+check 'no issue: prose beginning with the words is not the marker' \
+	'Related issue must say `Closes #123`, `Part of #123`, or `No issue: <reason>`.' \
+	"$(issue_ref 'No issue covers this.')"
+check 'no issue: a leftover empty Closes is refused' \
+	'Related issue has a `Closes #` with no issue number.' \
+	"$(issue_ref $'Closes #\nNo issue: a typo')"
+
+# --- at most one issue per pull request ----------------------------------
 
 check 'refs: every closing keyword GitHub reads, colons and case included' \
 	'#1
@@ -243,15 +261,21 @@ check 'one: a single issue passes' '' \
 	"$(one_issue $'## Summary\n\nWhy.\n\n## Related issue\n\nCloses #37')"
 
 check 'one: a second issue in the Summary is refused' \
-	'The description names #37, #40, and a pull request closes exactly one issue. Split it, or mention the others without a closing keyword, such as `see #123`.' \
+	'The description names #37, #40, and a pull request closes at most one issue. Split it, or mention the others without a closing keyword, such as `see #123`.' \
 	"$(one_issue $'## Summary\n\nFixes #40.\n\n## Related issue\n\nCloses #37')"
 
 check 'one: two under Related issue are refused, not cut to the first' \
-	'The description names #3, #5, and a pull request closes exactly one issue. Split it, or mention the others without a closing keyword, such as `see #123`.' \
+	'The description names #3, #5, and a pull request closes at most one issue. Split it, or mention the others without a closing keyword, such as `see #123`.' \
 	"$(one_issue $'## Related issue\n\nCloses #3\nCloses #5')"
 
 check 'one: a guidance comment naming issues does not count' '' \
 	"$(one_issue "$(strip_comments <<<$'<!-- Closes #1, fixes #2 -->\nCloses #3')")"
+
+check 'one: no issue, and another mentioned plainly, passes' '' \
+	"$(one_issue $'## Summary\n\nFollows see #4.\n\n## Related issue\n\nNo issue: a typo')"
+check 'one: no issue, and a keyword in the Summary, is refused' \
+	'Related issue says there is none, and the description names #4. Keep the one that is true, or mention the issue as `see #4`.' \
+	"$(one_issue $'## Summary\n\nFixes #4.\n\n## Related issue\n\nNo issue: a typo')"
 
 one_issue 'Closes #1' >/dev/null
 check 'one: a single issue returns zero' 0 $?

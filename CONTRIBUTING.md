@@ -89,16 +89,28 @@ Split it.
 
 ### Pull requests
 
-A pull request closes exactly one issue. If yours would close two, it is two
+A pull request closes at most one issue. If yours would close two, it is two
 pull requests, either independent or one on top of the other. The lint refuses a
 description that names a second issue with a closing keyword or `Part of`,
 anywhere in it; mention another issue as `see #123` instead.
 
-It also carries one `component:` label. A change touching two components is two
-concerns, and the usual answer is a stack: a chain of pull requests, one layer
-per component, closing one issue between them. The topmost layer says
-`Closes #123` and every other says `Part of #123`, so the issue closes once,
-when the last layer lands.
+Not every change has an issue. When nobody reported it and nobody planned it,
+such as a broken link or a fix found on the way to something else, say so under
+`## Related issue` and give the reason:
+
+```
+No issue: <why none is needed>
+```
+
+Do not open an issue only to have a number, and do not borrow a closed or
+loosely related one. Open one when there is something to discuss, to schedule,
+or to leave for somebody else. The reviewer judges the reason.
+
+A pull request also carries one `component:` label. A change touching two
+components is two concerns, and the usual answer is a stack: a chain of pull
+requests, one layer per component, closing one issue between them. The topmost
+layer says `Closes #123` and every other says `Part of #123`, so the issue
+closes once, when the last layer lands.
 
 Where two components cannot land apart, such as a change and the single caller
 that would otherwise break, add a line to the description:
@@ -115,8 +127,9 @@ your description to compose the commit, so two headings have to be there and
 have to be spelled exactly:
 
 - `## Summary` becomes the commit body. Empty means nothing to merge with.
-- `## Related issue` has to contain `Closes #123` or `Part of #123`. A
-  `Closes #` with no number is refused instead of ignored.
+- `## Related issue` has to contain `Closes #123`, `Part of #123` or
+  `No issue: <reason>`. A `Closes #` with no number is refused instead of
+  ignored.
 
 Guidance inside HTML comments is stripped, so leave the template's prompts in
 place.

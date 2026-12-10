@@ -30,7 +30,7 @@ Co-authored-by: A Colleague <colleague@example.com>
 |---|---|
 | Title | The pull request title with ` (#53)` appended, because GitHub only adds the number to titles it composes itself |
 | Body | The `## Summary` section, with HTML comments removed |
-| Footer | The reference from `## Related issue`, then one `Co-authored-by` trailer per other person who wrote part of the branch |
+| Footer | The reference from `## Related issue`, unless it says `No issue:`, then one `Co-authored-by` trailer per other person who wrote part of the branch |
 
 Committers are deliberately not co-authors. Rebasing a branch onto its base
 makes the rebaser the committer of every commit on it, and rebasing somebody

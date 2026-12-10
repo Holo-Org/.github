@@ -104,7 +104,7 @@ check 'issue: Part of with a number' 'Part of #15' \
 check 'issue: an empty Closes yields nothing' '' \
 	"$(issue_trailer "$(strip_comments <"$work/empty.md" | section '## Related issue')")"
 
-check 'issue: no reference yields nothing' '' "$(issue_trailer 'nothing here')"
+check 'issue: no issue yields nothing' '' "$(issue_trailer 'No issue: a typo')"
 
 # --- co-authors ----------------------------------------------------------
 
@@ -173,6 +173,15 @@ check 'body: no trailers leaves no trailing blank line' \
 
 Part of #15' \
 	"$(commit_body 'A summary.' 'Part of #15' '')"
+
+check 'body: no issue leaves only the co-authors' \
+	'A summary.
+
+Co-authored-by: A B <a@b.example>' \
+	"$(commit_body 'A summary.' '' 'Co-authored-by: A B <a@b.example>')"
+
+check 'body: no issue and no trailers is the summary alone' 'A summary.' \
+	"$(commit_body 'A summary.' '' '')"
 
 check 'body: no summary leaves no blank line above the trailers' 'Closes #37' \
 	"$(commit_body '' 'Closes #37' '')"

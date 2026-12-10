@@ -58,8 +58,22 @@ check_title() {
 	printf '%s\n' "$composed"
 }
 
-# issue_ref <related-issue-section> prints the canonical trailer, or prints why
-# the section has none and returns 1.
+# has_no_issue <related-issue-section> returns 0 when a line declares that the
+# pull request has no issue, whether or not it goes on to say why.
+has_no_issue() {
+	grep -qiE '^[[:space:]]*no issue[[:space:]]*(:|$)' <<<"$1"
+}
+
+# no_issue_reason <related-issue-section> prints the reason given for having no
+# issue, or nothing when none is given.
+no_issue_reason() {
+	grep -iE '^[[:space:]]*no issue[[:space:]]*:' <<<"$1" | head -1 |
+		sed -E 's/^[^:]*:[[:space:]]*//; s/[[:space:]]*$//'
+}
+
+# issue_ref <related-issue-section> prints the canonical trailer, or nothing
+# when the section says why there is no issue, or prints why neither holds and
+# returns 1.
 issue_ref() {
 	local text="$1" trailer
 	trailer=$(issue_trailer "$text")
@@ -69,8 +83,11 @@ issue_ref() {
 	fi
 	if grep -qiE '(closes|part of)[[:space:]]*#' <<<"$text"; then
 		printf 'Related issue has a `Closes #` with no issue number.\n'
+	elif has_no_issue "$text"; then
+		[ -z "$(no_issue_reason "$text")" ] || return 0
+		printf 'Related issue says `No issue` without a reason. Write `No issue: <why none is needed>`.\n'
 	else
-		printf 'Related issue must say `Closes #123` or `Part of #123`.\n'
+		printf 'Related issue must say `Closes #123`, `Part of #123`, or `No issue: <reason>`.\n'
 	fi
 	return 1
 }
@@ -86,17 +103,23 @@ issue_refs() {
 }
 
 # one_issue <body> prints why the body names more issues than it may and returns
-# 1. The whole body counts, not only Related issue: GitHub closes whatever the
-# description names, and the Summary becomes the commit body, whose keywords
-# close issues again once it lands on the default branch.
+# 1: one, or none when Related issue says there is none. The whole body counts,
+# not only Related issue: GitHub closes whatever the description names, and the
+# Summary becomes the commit body, whose keywords close issues again once it
+# lands on the default branch.
 one_issue() {
 	local refs count names
 	refs=$(issue_refs "$1")
 	count=$(grep -c . <<<"$refs" || true)
 	names=$(paste -sd ',' - <<<"$refs" | sed 's/,/, /g')
 	if [ "$count" -gt 1 ]; then
-		printf 'The description names %s, and a pull request closes exactly one issue. Split it, or mention the others without a closing keyword, such as `see #123`.\n' \
+		printf 'The description names %s, and a pull request closes at most one issue. Split it, or mention the others without a closing keyword, such as `see #123`.\n' \
 			"$names"
+		return 1
+	fi
+	if [ "$count" -eq 1 ] && has_no_issue "$(section '## Related issue' <<<"$1")"; then
+		printf 'Related issue says there is none, and the description names %s. Keep the one that is true, or mention the issue as `see %s`.\n' \
+			"$names" "$names"
 		return 1
 	fi
 }
