@@ -101,6 +101,9 @@ check 'issue: Closes with a number' 'Closes #37' \
 check 'issue: Part of with a number' 'Part of #15' \
 	"$(issue_trailer "$(strip_comments <"$work/review-bot.md" | section '## Related issue')")"
 
+check 'issue: any case of Closes closes' 'Closes #3' "$(issue_trailer 'CLOSES #3')"
+check 'issue: any case of Part of does not' 'Part of #3' "$(issue_trailer 'PART OF #3')"
+
 check 'issue: an empty Closes yields nothing' '' \
 	"$(issue_trailer "$(strip_comments <"$work/empty.md" | section '## Related issue')")"
 

@@ -154,6 +154,7 @@ Either the issue is missing a component or this change belongs elsewhere.' \
 check 'ref: Closes' 'closes 37' "$(closing_ref 'Closes #37')"
 check 'ref: Part of' 'part-of 15' "$(closing_ref 'Part of #15')"
 check 'ref: case does not matter' 'closes 9' "$(closing_ref 'closes #9')"
+check 'ref: nor when it is all capitals' 'closes 9' "$(closing_ref 'CLOSES #9')"
 check 'ref: none yields nothing' '' "$(closing_ref 'no reference here')"
 check 'ref: an empty Closes yields nothing' '' "$(closing_ref 'Closes #')"
 
