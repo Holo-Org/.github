@@ -88,18 +88,22 @@ pull request, including its own.
 
 ## What it refuses, and why
 
+`/merge` does not judge the pull request. It asks GitHub to merge, and passes on
+the answer. What a pull request must satisfy is in two other places: the
+repository's rulesets, which GitHub enforces, and the pull request lint, which
+the rulesets require. When GitHub refuses and the lint has something to fix, the
+comment links to the lint's own.
+
+So a repository whose rulesets do not require its CI and the lint merges whatever
+it is told to. See [rulesets.md](rulesets.md).
+
+It refuses by itself only what GitHub would let through:
+
 | Refusal | Reason |
 |---|---|
-| The commenter lacks write access | Checked with the collaborator permission API, not `author_association`, which reports membership rather than whether somebody may push |
-| The pull request is closed, a draft, or has conflicts | Nothing to merge |
+| The commenter lacks write access | GitHub sees the app asking, not the commenter. Checked with the collaborator permission API, not `author_association`, which reports membership rather than whether somebody may push |
+| The pull request is not open | GitHub does not always refuse a closed one. Of two tried, the synchronous path merged one |
 | It is not the lowest unmerged layer of its stack | Merging it would land every unmerged layer below it too, all carrying this commit's message. The refusal names the one to merge first |
-| The commit title would exceed 85 columns | The convention's limit, measured on the title GitHub will store, `(#n)` included. The same `check_title` is what the pull request lint calls, so the two cannot disagree |
-| The title is not `<area>: <subject>`, has a double space, or does not end in a letter or digit | The commit convention |
-| A check has not finished, or did not pass | The bot's own rule, the same in every repository whatever its rulesets say |
-| `## Summary` is empty | It becomes the commit body |
-| The description names more than one issue with a closing keyword or `Part of` | A pull request closes exactly one issue. GitHub closes whatever the description names, and the Summary's keywords close issues again from the commit on the default branch, so the whole description is read, not only `## Related issue` |
-| `## Related issue` has no `Closes #123` or `Part of #123` | Required by the template, and an empty `Closes #` is refused rather than ignored |
-| GitHub refused the merge | A requirement is unmet. The pull request's own merge box names it, so the comment does not try to |
 
 A refusal is a **successful** run: the bot explains itself in a comment, puts a
 👎 on the `/merge` comment, and exits zero. A red run means the bot itself
@@ -163,8 +167,7 @@ so [`lib.test.sh`](../actions/merge/lib.test.sh) exercises all of it and CI runs
 those tests on every pull request. They cover the awkward cases: CodeRabbit
 appending its own `## Summary by CodeRabbit` heading, guidance text inside HTML
 comments, an empty `Closes #`, a rebased commit whose committer must not become
-a co-author, an app among the commit authors, and a title that is fine with a
-two-digit pull request number but not a four-digit one.
+a co-author, and an app among the commit authors.
 
 ## Troubleshooting
 
@@ -174,7 +177,7 @@ two-digit pull request number but not a four-digit one.
 | Skipped runs after every comment | Every comment raises an `issue_comment` event, so review bots that comment on each one produce a run the job's condition skips immediately. A skipped job costs no minutes and never mints a token, so this is working as intended. |
 | `/merge` is for people with write access | The commenter is not a collaborator with push rights on that repository. Organisation membership is not enough. |
 | `Cannot update this protected ref` | The app is not in the bypass list of the `restrict updates` ruleset, or it is there in `pull_request` mode and not `always`. |
-| A refusal naming a check nobody recognises | Check runs and commit statuses are separate mechanisms and the bot reads both. An integration reporting a status that never turns green will block every merge in that repository. |
+| `Required status check "…" is expected` | That check is required by a ruleset and has not passed on this commit, or never reported. Right after a push it may simply not have finished. |
 
 ## Limitations
 

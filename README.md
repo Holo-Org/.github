@@ -19,7 +19,7 @@ Holo-Org organisation.
 | [`.github/workflows/project-sync.yml`](.github/workflows/project-sync.yml) | Reusable workflow that keeps a repository's board in step |
 | [`.github/workflows/planning-lint.yml`](.github/workflows/planning-lint.yml) | Reusable workflow that reports the planning contradictions nightly |
 | [`actions/merge`](actions/merge) | The composite action behind `/merge`, usable as a step on its own |
-| [`actions/lint-pr`](actions/lint-pr) | The composite action behind the pull request lint, which reuses the merge action's title rule |
+| [`actions/lint-pr`](actions/lint-pr) | The composite action behind the pull request lint, which reads a description with the merge action's parser |
 | [`actions/project-sync`](actions/project-sync) | The composite action that computes what the board shows |
 | [`actions/planning-lint`](actions/planning-lint) | The composite action behind the nightly planning lint |
 | [`workflow-templates`](workflow-templates) | Starter workflows offering the caller stubs from the Actions UI |

@@ -2,9 +2,8 @@
 # Pure checks on a pull request's shape. Nothing here touches the network, so
 # lib.test.sh can exercise all of it.
 #
-# The title is checked by the merge command's own check_title, so a title this
-# lint accepts is one /merge will accept. Sourcing it is what keeps the two from
-# drifting apart, and a change to either one breaks both test suites.
+# The description is read with the merge command's own parser, so what the lint
+# accepts is what /merge will compose the commit from.
 #
 # Failure messages are Markdown, posted as a pull request comment, so backticks
 # inside single quotes are code spans.
@@ -27,6 +26,79 @@ values() {
 # commas reads a newline-delimited list on stdin and prints it on one line.
 commas() {
 	paste -sd, - | sed 's/,/, /g'
+}
+
+# check_title <title> <pr-number> prints why the title is unacceptable and
+# returns 1, or prints the commit title and returns 0. The convention's limit
+# is 85 columns on the commit title, so the number is part of the measurement.
+check_title() {
+	local title="$1" number="$2" composed
+	composed="$title (#$number)"
+
+	if [ "${#composed}" -gt 85 ]; then
+		printf 'The commit title would be %d columns and the limit is 85, so the title is %d too long.\n' \
+			"${#composed}" "$((${#composed} - 85))"
+		return 1
+	fi
+	case "$title" in
+	*"  "*)
+		printf 'The title contains a double space.\n'
+		return 1
+		;;
+	esac
+	if ! grep -qE '^[a-z0-9/-]+: [a-z]' <<<"$title"; then
+		printf 'The title must read `<area>: <subject>`, with a lowercase area and a lowercase verb.\n'
+		return 1
+	fi
+	if ! grep -qE '[[:alnum:]]$' <<<"$title"; then
+		printf 'The title must end in a letter or a digit.\n'
+		return 1
+	fi
+
+	printf '%s\n' "$composed"
+}
+
+# issue_ref <related-issue-section> prints the canonical trailer, or prints why
+# the section has none and returns 1.
+issue_ref() {
+	local text="$1" trailer
+	trailer=$(issue_trailer "$text")
+	if [ -n "$trailer" ]; then
+		printf '%s\n' "$trailer"
+		return 0
+	fi
+	if grep -qiE '(closes|part of)[[:space:]]*#' <<<"$text"; then
+		printf 'Related issue has a `Closes #` with no issue number.\n'
+	else
+		printf 'Related issue must say `Closes #123` or `Part of #123`.\n'
+	fi
+	return 1
+}
+
+# issue_refs <text> prints each distinct issue that a closing keyword or "part
+# of" names, one per line, lowercased: `#12`, or `owner/repo#12` for another
+# repository. GitHub closes an issue on close, fix or resolve in any tense, in
+# any case, with or without a colon, and across repositories.
+issue_refs() {
+	grep -oiE '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?|part[[:space:]]+of)[[:space:]]*:?[[:space:]]*([[:alnum:]_.-]+/[[:alnum:]_.-]+)?#[0-9]+' <<<"$1" |
+		grep -oE '([[:alnum:]_.-]+/[[:alnum:]_.-]+)?#[0-9]+$' |
+		tr '[:upper:]' '[:lower:]' | sort -u
+}
+
+# one_issue <body> prints why the body names more issues than it may and returns
+# 1. The whole body counts, not only Related issue: GitHub closes whatever the
+# description names, and the Summary becomes the commit body, whose keywords
+# close issues again once it lands on the default branch.
+one_issue() {
+	local refs count names
+	refs=$(issue_refs "$1")
+	count=$(grep -c . <<<"$refs" || true)
+	names=$(paste -sd ',' - <<<"$refs" | sed 's/,/, /g')
+	if [ "$count" -gt 1 ]; then
+		printf 'The description names %s, and a pull request closes exactly one issue. Split it, or mention the others without a closing keyword, such as `see #123`.\n' \
+			"$names"
+		return 1
+	fi
 }
 
 # check_branch <branch> <kinds> <components> prints why the branch name is
