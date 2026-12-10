@@ -163,8 +163,9 @@ up at the next push, edit or label, or when GitHub rebases the layer.
 ### Merging
 
 Nobody presses the button. A comment of `/merge` on the pull request
-squash-merges it, with the commit composed from the pull request itself. See
-[docs/merging.md](docs/merging.md) for what it refuses and why.
+squash-merges it, with the commit composed from the pull request itself, then
+deletes the branch if nothing else needs it. `/merge --keep` leaves the branch.
+See [docs/merging.md](docs/merging.md) for what it refuses and why.
 
 ## Labels
 

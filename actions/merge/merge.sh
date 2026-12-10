@@ -45,6 +45,80 @@ $1
 The pull request lint says what to fix in [its comment]($report).}"
 }
 
+# kept <reason> says on the pull request why the merged branch is still there.
+kept() {
+	printf 'branch kept: %s\n' "$1"
+	gh api --silent -X POST "repos/$GH_REPO/issues/$PR/comments" \
+		-f body="Merged. The branch \`$branch\` is still there: $1" || true
+}
+
+# open_with <base|head> <branch> prints the other open pull requests whose base
+# or head is the branch, as "#1, #2".
+open_with() {
+	local value="$2"
+	[ "$1" = base ] || value="${GH_REPO%%/*}:$2"
+	gh api --paginate -X GET "repos/$GH_REPO/pulls" -f state=open -f "$1=$value" \
+		--jq ".[] | select(.number != $PR) | \"#\(.number)\"" |
+		paste -sd ',' - | sed 's/,/, /g'
+}
+
+# delete_branch deletes the branch that was just merged, or says why it keeps
+# it. The merge has landed by now, so nothing here may fail the run.
+delete_branch() {
+	local ref above above_head now rebased=no users tip out
+
+	[ "$option" = delete ] || return 0
+	[ "$(jq -r '.head.repo.full_name // ""' <<<"$pr")" = "$GH_REPO" ] || return 0
+	[ "$branch" != "$(jq -r '.base.repo.default_branch' <<<"$pr")" ] || return 0
+
+	# GitHub rebases the layer above from the old commits a few seconds after
+	# the merge. A head that never moves means that rebase did not go through.
+	read -r above above_head <<<"$([ -z "$stack" ] || layer_above "$members" "$PR")"
+	if [ -n "$above" ]; then
+		for _ in $(seq 1 30); do
+			if now=$(gh api "repos/$GH_REPO/pulls/$above" --jq '.head.sha') &&
+				[ "$now" != "$above_head" ]; then
+				rebased=yes
+				break
+			fi
+			sleep 4
+		done
+		if [ "$rebased" = no ]; then
+			kept "GitHub has not rebased #$above, the next layer, off it. Rebase that layer, then delete the branch."
+			return 0
+		fi
+	fi
+
+	if ! users=$(open_with base "$branch"); then
+		kept "reading which pull requests are based on it failed."
+		return 0
+	fi
+	if [ -n "$users" ]; then
+		kept "it is the base of $users. Rebase onto \`$(jq -r '.base.ref' <<<"$pr")\`, then delete the branch."
+		return 0
+	fi
+	if ! users=$(open_with head "$branch") || [ -n "$users" ]; then
+		kept "another open pull request may still merge it${users:+: $users}."
+		return 0
+	fi
+
+	ref=$(jq -rn --arg b "$branch" '$b | split("/") | map(@uri) | join("/")')
+	if ! tip=$(gh api "repos/$GH_REPO/git/ref/heads/$ref" --jq '.object.sha'); then
+		printf 'the branch %s is already gone\n' "$branch"
+		return 0
+	fi
+	if [ "$tip" != "$head" ]; then
+		kept "it has moved since the merge, so it may hold work that has not landed."
+		return 0
+	fi
+	if ! out=$(gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$ref" 2>&1); then
+		printf '%s\n' "$out"
+		kept "GitHub refused to delete it."
+		return 0
+	fi
+	printf 'deleted the branch %s\n' "$branch"
+}
+
 # A comment has to say /merge, and "/merged" does not. Without a body there is
 # no way to tell, so nothing is assumed and nothing is acknowledged: the
 # manual path has no comment to react to anyway.
@@ -67,7 +141,13 @@ admin | write | maintain) ;;
 *) refuse "\`/merge\` is for people with write access, and yours is \`$permission\`." ;;
 esac
 
+option=delete
+if [ -n "$COMMENT_ID" ]; then
+	option=$(merge_option "$COMMENT_BODY") || refuse "$option"
+fi
+
 pr=$(gh api "repos/$GH_REPO/pulls/$PR") || exit 1
+branch=$(jq -r '.head.ref' <<<"$pr")
 
 state=$(jq -r '.state' <<<"$pr")
 [ "$state" = open ] || refuse "This pull request is $state."
@@ -138,6 +218,7 @@ if [ -n "$stack" ]; then
 	merged)
 		react rocket
 		printf 'merged as %s\n' "$(jq -r '.details.sha // "?"' <<<"$out")"
+		delete_branch
 		exit 0
 		;;
 	queued)
@@ -162,6 +243,7 @@ if out=$(gh pr merge "$PR" --squash --admin \
 	--subject "$title" --body "$message" --match-head-commit "$head" 2>&1); then
 	react rocket
 	printf 'merged\n'
+	delete_branch
 	exit 0
 fi
 

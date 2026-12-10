@@ -165,6 +165,32 @@ async_verdict() {
 	esac
 }
 
+# layer_above <stack-json> <pull-request> prints the number and head commit of
+# the open layer directly on top of this one, or nothing when there is none.
+layer_above() {
+	jq -r --argjson me "$2" '
+		(.pull_requests | map(.number) | index($me)) as $i
+		| if $i == null then empty else .pull_requests[$i + 1] // empty end
+		| select(.state == "open") | "\(.number) \(.head.sha)"' <<<"$1"
+}
+
+# merge_option <comment> prints what the comment's first line asks to do with
+# the merged branch, delete or keep, or prints why it is not understood and
+# returns 1.
+merge_option() {
+	local rest
+	rest=$(tr -d '\r' <<<"$1" | head -1 | awk '{ $1 = ""; sub(/^ /, ""); print }')
+	case "$rest" in
+	'') printf 'delete\n' ;;
+	--keep) printf 'keep\n' ;;
+	*)
+		printf '`/merge` does not know what `%s` means. It takes `--keep`, to keep the branch, or nothing.\n' \
+			"$(tr -d '`' <<<"$rest")"
+		return 1
+		;;
+	esac
+}
+
 # commit_body <summary> <issue-trailer> <coauthor-trailers> prints the body.
 commit_body() {
 	local trailers

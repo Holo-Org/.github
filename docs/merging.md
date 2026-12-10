@@ -97,19 +97,43 @@ comment links to the lint's own.
 So a repository whose rulesets do not require its CI and the lint merges whatever
 it is told to. See [rulesets.md](rulesets.md).
 
-It refuses by itself only what GitHub would let through:
+It refuses by itself only what GitHub would let through, and what it cannot
+understand:
 
 | Refusal | Reason |
 |---|---|
 | The commenter lacks write access | GitHub sees the app asking, not the commenter. Checked with the collaborator permission API, not `author_association`, which reports membership rather than whether somebody may push |
 | The pull request is not open | GitHub does not always refuse a closed one. Of two tried, the synchronous path merged one |
 | It is not the lowest unmerged layer of its stack | Merging it would land every unmerged layer below it too, all carrying this commit's message. The refusal names the one to merge first |
+| Anything but `--keep` follows `/merge` on its line | A mistyped `--keep` would otherwise delete the branch it meant to save |
 
 A refusal is a **successful** run: the bot explains itself in a comment, puts a
 👎 on the `/merge` comment, and exits zero. A red run means the bot itself
 broke, not that the pull request was unacceptable.
 
 On the way, `/merge` reacts 👀 when it starts and 🚀 when the merge lands.
+
+## The branch afterwards
+
+Once the merge has landed, `/merge` deletes the pull request's branch.
+`/merge --keep` leaves it alone. A branch in a fork and the default branch are
+never touched.
+
+It also keeps the branch, and comments to say why, when:
+
+| Kept because | What to do |
+|---|---|
+| Another open pull request is based on it | Usually a chain nobody registered as a stack. Rebase that pull request, then delete the branch |
+| GitHub has not rebased the next layer of the stack within two minutes | Usually a conflict. Rebase the layer, then delete the branch |
+| Another open pull request merges the same branch | Deleting it would close that pull request |
+| Somebody pushed to it after the merge | Those commits have not landed anywhere |
+| GitHub refused the deletion | Look for a ruleset covering the branch |
+
+A deleted branch can be brought back with **Restore branch** on the pull
+request.
+
+Turn off a repository's own **Automatically delete head branches** setting. It
+deletes without any of these checks, and it ignores `--keep`.
 
 ## Stacks
 
