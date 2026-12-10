@@ -186,6 +186,18 @@ check 'body: no issue and no trailers is the summary alone' 'A summary.' \
 check 'body: no summary leaves no blank line above the trailers' 'Closes #37' \
 	"$(commit_body '' 'Closes #37' '')"
 
+# --- the command ---------------------------------------------------------
+
+check 'command: /merge alone deletes the branch' delete "$(merge_option '/merge')"
+check 'command: --keep keeps it' keep "$(merge_option '/merge   --keep  ')"
+check 'command: only the first line counts, with or without a CR' delete \
+	"$(merge_option $'/merge\r\n\nThanks, --keep it up!')"
+check 'command: a mistyped option is refused' \
+	'`/merge` does not know what `--kep` means. It takes `--keep`, to keep the branch, or nothing.' \
+	"$(merge_option '/merge --kep')"
+merge_option '/merge --keep now' >/dev/null
+check 'command: anything after --keep is refused' 1 $?
+
 # --- stacks --------------------------------------------------------------
 
 # pull_requests is ordered bottom first, which is the order the create endpoint
@@ -231,6 +243,18 @@ check 'stack: the top of three is blocked by both below' '40
 
 stack_blockers "$two" 99 >/dev/null
 check 'stack: a pull request outside the stack returns one' 1 $?
+
+heads=$(
+	cat <<'JSON'
+{ "number": 31, "pull_requests": [
+    { "number": 40, "state": "open", "head": { "sha": "aaa" } },
+    { "number": 41, "state": "open", "head": { "sha": "bbb" } },
+    { "number": 42, "state": "closed", "head": { "sha": "ccc" } } ] }
+JSON
+)
+check 'stack: the layer above comes with its head' '41 bbb' "$(layer_above "$heads" 40)"
+check 'stack: a closed layer above does not count' '' "$(layer_above "$heads" 41)"
+check 'stack: nothing is above the top' '' "$(layer_above "$heads" 42)"
 
 # --- the link to the lint's comment --------------------------------------
 

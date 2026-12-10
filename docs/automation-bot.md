@@ -54,7 +54,7 @@ rotated without touching anybody's personal credentials.
 
 | Permission | Level | Why |
 |---|---|---|
-| Contents | write | Creating the squash commit on the base branch. GitHub documents both merge endpoints as requiring Contents write. |
+| Contents | write | Creating the squash commit on the base branch, and deleting the merged branch. GitHub documents both merge endpoints as requiring Contents write. |
 | Pull requests | write | Reading the pull request's title, body, labels, commits and head SHA, and commenting on it. |
 | Issues | write | Posting the refusal comment and the reactions on the `/merge` comment. A pull request's conversation comments and their reactions are issue endpoints, not pull-request ones. |
 | Checks | read | Not read by `/merge`, which leaves checks to the rulesets. |
@@ -254,6 +254,28 @@ from a workflow, since its private key exists nowhere else.
    the second layer for ever.
 6. `mergeable_state` was `blocked` throughout, as it always is on a locked
    branch, which is why it cannot be the gate.
+
+### Deleting a merged layer's branch, measured on 2026-12-10
+
+GitHub documents nothing about it. Three layers on an unlocked branch of the
+private `playground` repository, merged one at a time through `merge-async`, each
+branch deleted over REST right after its layer landed. Both times there were
+layers above:
+
+| | First layer | Second layer |
+|---|---|---|
+| Next layer retargeted, after the merge | within seconds | 2 s |
+| Next layer rebased, after it was retargeted | 3 s | 3 s |
+| Next layer once the branch was gone | open, one commit, mergeable | open, one commit, mergeable |
+
+So the deletion is harmless once the next layer has been retargeted and rebased,
+and `/merge` waits for both. Deleting before the rebase was not measured on its
+own, nor was a layer whose rebase conflicts.
+
+The rebase also runs the `pull_request` workflows again on every layer above,
+since the app makes the push. Read off pull requests 27 and 33 here.
+
+### What that settles
 
 So `/merge` can be rewritten to accept a stack member, and the condition is
 **every layer below this one is merged**, read from the stack's own
