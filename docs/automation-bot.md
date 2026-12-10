@@ -57,8 +57,8 @@ rotated without touching anybody's personal credentials.
 | Contents | write | Creating the squash commit on the base branch. GitHub documents both merge endpoints as requiring Contents write. |
 | Pull requests | write | Reading the pull request's title, body, labels, commits and head SHA, and commenting on it. |
 | Issues | write | Posting the refusal comment and the reactions on the `/merge` comment. A pull request's conversation comments and their reactions are issue endpoints, not pull-request ones. |
-| Checks | read | The bot's own gate: every check run on the head SHA must have completed successfully before it merges. |
-| Commit statuses | read | The same gate. Statuses and check runs are different things, and a repository may report through either; Codecov uses both. |
+| Checks | read | Not read by `/merge`, which leaves checks to the rulesets. |
+| Commit statuses | read | The same. |
 | Deployments | read | Reading deployment state, where a repository gates merges on an environment. |
 | Metadata | read | Mandatory for every app; granted implicitly. |
 
@@ -68,18 +68,15 @@ repository's rulesets happen to carry. A command whose code or permissions
 varied by repository would be a command nobody could reason about, and a
 permission granted "when needed" is a permission granted during an incident.
 
-Where the bot cannot evaluate a requirement itself, it does not try. GitHub
-refuses the merge, and the pull request page already shows which requirement is
-unmet. It names the requirement and not the rule, which is what a reader wants. So
-the bot reports that the merge was refused and leaves the detail where GitHub
-already presents it properly.
+The bot does not evaluate a repository's requirements. GitHub refuses the merge
+when one is unmet, and the bot passes its message on. [merging.md](merging.md)
+lists the few refusals it makes by itself.
 
 Two permissions it deliberately lacks:
 
 - No Administration. The right to write to a locked branch comes from the
   branch ruleset's bypass list, not from a permission on the app.
-- No Actions. The bot does not inspect workflow runs; it reads check runs
-  and statuses, which are the two permissions above.
+- No Actions. The bot does not inspect workflow runs.
 
 ## How the merge itself works
 
@@ -176,9 +173,17 @@ the app being able to bypass it. Measured both with the required check in place
 and with the lock as the only ruleset; `blocked` in both cases, while
 `mergeable` stayed `true`.
 
-A pre-flight must therefore examine the specific gates (check runs and the
-combined status on the head SHA) and never `mergeable_state`, which on `main`
-will always say `blocked`.
+So nothing can tell beforehand from `mergeable_state` whether a merge will be
+accepted; on `main` it always says `blocked`. `/merge` asks and reads the answer.
+
+What GitHub answers without any ruleset, measured on 2026-12-10 in the private
+`playground` repository with an administrator's token:
+
+| Pull request | `gh pr merge --admin` | `merge-async` |
+|---|---|---|
+| Draft | refused: *Pull Request is still a draft* | `failed`: *Pull request is in draft.* |
+| Conflicting | refused: *Pull Request has merge conflicts* | `failed`: *Pull Request has merge conflicts* |
+| Closed | **merged one of two**; the other refused as *not mergeable* | `failed`: *Pull request is closed.* |
 
 Note also that the combined status and the check runs are different things. On
 the probe the combined status was `pending` with an empty `statuses` array while

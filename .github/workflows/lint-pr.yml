@@ -14,8 +14,7 @@ permissions: {}
 concurrency:
   # Runs queue instead of cancelling each other. Opening a pull request and
   # labelling it raise two events within the same second, and a cancelled check
-  # run stays attached to that commit, where /merge reads it as a check that did
-  # not pass and refuses the merge for good.
+  # run stays attached to that commit as one that did not pass.
   group: lint-pr-${{ github.repository }}-${{ inputs.pull-request || github.event.pull_request.number }}
   cancel-in-progress: false
 

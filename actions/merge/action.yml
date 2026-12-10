@@ -1,7 +1,7 @@
 name: Merge a pull request
 description: >-
   Squash-merges a pull request, composing the commit from its title and its
-  Summary section, and refusing anything that breaks the convention.
+  Summary section, and passes on why when GitHub refuses.
 
 inputs:
   token:

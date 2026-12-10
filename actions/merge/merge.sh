@@ -30,6 +30,21 @@ refuse() {
 	exit 0
 }
 
+# refused_by_github <message> passes on why GitHub would not merge, with a link
+# to the pull request lint's comment when it has something to fix.
+refused_by_github() {
+	local report
+	report=$(lint_report "$(gh api --paginate "repos/$GH_REPO/issues/$PR/comments" --jq '.[]' |
+		jq -s '.')")
+	refuse "GitHub refused the merge.
+
+\`\`\`
+$1
+\`\`\`${report:+
+
+The pull request lint says what to fix in [its comment]($report).}"
+}
+
 # A comment has to say /merge, and "/merged" does not. Without a body there is
 # no way to tell, so nothing is assumed and nothing is acknowledged: the
 # manual path has no comment to react to anyway.
@@ -56,7 +71,6 @@ pr=$(gh api "repos/$GH_REPO/pulls/$PR") || exit 1
 
 state=$(jq -r '.state' <<<"$pr")
 [ "$state" = open ] || refuse "This pull request is $state."
-[ "$(jq -r '.draft' <<<"$pr")" = false ] || refuse "This pull request is a draft."
 
 # A stack member merges on its own, but only once every layer below it has,
 # because a call on a higher layer lands all the unmerged ones under it and the
@@ -79,48 +93,12 @@ Merge #$(head -1 <<<"$blockers") first."
 	fi
 fi
 
-[ "$(jq -r '.mergeable' <<<"$pr")" != false ] ||
-	refuse "This pull request has conflicts with its base branch."
-
 head=$(jq -r '.head.sha' <<<"$pr")
 author=$(jq -r '.user.login' <<<"$pr")
-
-title=$(check_title "$(jq -r '.title' <<<"$pr")" "$PR") || refuse "$title"
-
-# Nothing merges over a check that is red or still running. This is the bot's
-# own rule, the same in every repository, whatever the rulesets happen to say.
-#
-# Only the latest run per check name counts. A commit keeps every run ever
-# attached to it, so a re-run that goes green, or a second event that cancels
-# the first, would otherwise leave a dead result refusing the merge for ever.
-runs=$(gh api --paginate "repos/$GH_REPO/commits/$head/check-runs" \
-	--jq '.check_runs[]' | jq -s '.') || exit 1
-runs=$(latest_runs "$runs")
-pending=$(jq -r '[.[] | select(.status != "completed") | .name] | join(", ")' <<<"$runs")
-[ -z "$pending" ] || refuse "These checks have not finished yet: $pending."
-unhappy=$(jq -r '
-	[.[] | select(.conclusion | IN("success", "neutral", "skipped") | not) | .name]
-	| join(", ")' <<<"$runs")
-[ -z "$unhappy" ] || refuse "These checks did not pass: $unhappy."
-
-# Commit statuses are a different mechanism from check runs, and an empty list
-# reports "pending", which is not a failure.
-status=$(gh api "repos/$GH_REPO/commits/$head/status") || exit 1
-if [ "$(jq -r '.statuses | length' <<<"$status")" -gt 0 ] &&
-	[ "$(jq -r '.state' <<<"$status")" != success ]; then
-	refuse "These statuses did not pass: $(jq -r '
-		[.statuses[] | select(.state != "success") | .context] | join(", ")' <<<"$status")."
-fi
-
+title="$(jq -r '.title' <<<"$pr") (#$PR)"
 body=$(jq -r '.body // ""' <<<"$pr" | strip_comments)
-
 summary=$(section '## Summary' <<<"$body")
-[ -n "$summary" ] || refuse \
-	"The Summary section is empty, and it becomes the commit body, so there is
-nothing to merge with."
-
-several=$(one_issue "$body") || refuse "$several"
-reference=$(issue_ref "$(section '## Related issue' <<<"$body")") || refuse "$reference"
+reference=$(issue_trailer "$(section '## Related issue' <<<"$body")")
 
 commits=$(mktemp)
 trap 'rm -f "$commits"' EXIT
@@ -140,11 +118,7 @@ if [ -n "$stack" ]; then
 	if ! out=$(gh api -X PUT "repos/$GH_REPO/pulls/$PR/merge-async" --input - \
 		<<<"$request" 2>&1); then
 		printf '%s\n' "$out"
-		refuse "GitHub would not accept the merge request.
-
-\`\`\`
-$out
-\`\`\`"
+		refused_by_github "$out"
 	fi
 
 	uuid=$(jq -r '.details.uuid // ""' <<<"$out")
@@ -178,11 +152,7 @@ pull request will say so."
 	esac
 
 	printf '%s\n' "$out"
-	refuse "GitHub refused the merge.
-
-\`\`\`
-$(jq -r '.details.message // .' <<<"$out" 2>/dev/null || printf '%s' "$out")
-\`\`\`"
+	refused_by_github "$(jq -r '.details.message // .' <<<"$out" 2>/dev/null || printf '%s' "$out")"
 fi
 
 # --admin asks to bypass only the rules this app is a bypass actor for, which
@@ -196,9 +166,4 @@ if out=$(gh pr merge "$PR" --squash --admin \
 fi
 
 printf '%s\n' "$out"
-refuse "GitHub refused the merge. Its own merge box on this pull request says
-which requirement is unmet.
-
-\`\`\`
-$out
-\`\`\`"
+refused_by_github "$out"

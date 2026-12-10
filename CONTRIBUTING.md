@@ -71,7 +71,7 @@ log already says, so a component like `Engine` might hold `engine`, `world` and
 `ecs`.
 
 The hard limit is 85 columns on the commit title Git will store, which includes
-the area and the ` (#123)` that merging appends. The command refuses a title
+the area and the ` (#123)` that merging appends. The lint refuses a title
 over it, so measure the whole thing. Aim shorter: past about fourteen words a
 title stops being readable at a glance, and usually means a commit doing more
 than one thing.
@@ -90,9 +90,9 @@ Split it.
 ### Pull requests
 
 A pull request closes exactly one issue. If yours would close two, it is two
-pull requests, either independent or one on top of the other. The lint and
-`/merge` refuse a description that names a second issue with a closing keyword
-or `Part of`, anywhere in it; mention another issue as `see #123` instead.
+pull requests, either independent or one on top of the other. The lint refuses a
+description that names a second issue with a closing keyword or `Part of`,
+anywhere in it; mention another issue as `see #123` instead.
 
 It also carries one `component:` label. A change touching two components is two
 concerns, and the usual answer is a stack: a chain of pull requests, one layer

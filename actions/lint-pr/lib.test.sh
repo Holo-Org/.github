@@ -162,13 +162,101 @@ check 'ref: an empty Closes yields nothing' '' "$(closing_ref 'Closes #')"
 check 'commas: a list becomes one line' 'a, b, c' "$(commas <<<"$(printf 'a\nb\nc')")"
 check 'commas: one item has no comma' 'a' "$(commas <<<'a')"
 
-# --- the title comes from the merge command ------------------------------
+# --- the title -----------------------------------------------------------
 
-# Sourcing merge/lib.sh is what keeps the lint and the merge in step, so the
-# rule is asserted here too: a change to one must break the other's tests.
-check 'title: the merge command rule is in force' \
-	'engine: do the thing (#53)' \
-	"$(check_title 'engine: do the thing' 53)"
+# The convention's limit is 85 columns on the commit title, so the pull
+# request number is part of the measurement. A flat 77-column rule on the
+# title alone would reject this one, whose commit title is only 84.
+long='module: a subject of precisely seventy-eight characters, counted with the area'
+check 'fixture: that title really is 78 characters' 78 "${#long}"
+
+check 'title: 78 characters is fine with a two-digit number' \
+	"$long (#53)" \
+	"$(check_title "$long" 53)"
+
+check 'title: the same title is one too long with a four-digit number' \
+	'The commit title would be 86 columns and the limit is 85, so the title is 1 too long.' \
+	"$(check_title "$long" 1234)"
+
+check 'title: a double space is refused' 'The title contains a double space.' \
+	"$(check_title 'module: double  space' 1)"
+check 'title: a capitalised area is refused' \
+	'The title must read `<area>: <subject>`, with a lowercase area and a lowercase verb.' \
+	"$(check_title 'Module: lowercase subject' 1)"
+check 'title: a capitalised subject is refused' \
+	'The title must read `<area>: <subject>`, with a lowercase area and a lowercase verb.' \
+	"$(check_title 'module: Capitalised' 1)"
+check 'title: a missing space after the colon is refused' \
+	'The title must read `<area>: <subject>`, with a lowercase area and a lowercase verb.' \
+	"$(check_title 'module:nospace' 1)"
+check 'title: a trailing full stop is refused' 'The title must end in a letter or a digit.' \
+	"$(check_title 'module: trailing period.' 1)"
+check 'title: a slash in the area is allowed' 'build/tool: set up the project (#7)' \
+	"$(check_title 'build/tool: set up the project' 7)"
+
+check_title 'module: do the thing' 1 >/dev/null
+check 'title: a good title returns zero' 0 $?
+check_title 'bad' 1 >/dev/null
+check 'title: a bad title returns one' 1 $?
+
+# --- the Related issue section -------------------------------------------
+
+check 'issue: a reference is printed as the merge command writes it' 'Closes #37' \
+	"$(issue_ref 'closes #37')"
+check 'issue: an empty Closes is refused, not ignored' \
+	'Related issue has a `Closes #` with no issue number.' \
+	"$(issue_ref 'Closes #')"
+check 'issue: no reference at all is refused' \
+	'Related issue must say `Closes #123` or `Part of #123`.' \
+	"$(issue_ref 'nothing here')"
+
+issue_ref 'Closes #12' >/dev/null
+check 'issue: a good reference returns zero' 0 $?
+issue_ref 'nothing' >/dev/null
+check 'issue: a bad reference returns one' 1 $?
+
+# --- one issue per pull request ------------------------------------------
+
+check 'refs: every closing keyword GitHub reads, colons and case included' \
+	'#1
+#2
+#3
+#4
+#5
+#6
+#7
+#8
+#9' \
+	"$(issue_refs 'close #1, closes #2, Closed #3, fix #4, FIXES #5, fixed: #6,
+resolve #7, Resolves:#8 and part of #9')"
+
+check 'refs: another repository is its own issue' 'holo-org/area#12' \
+	"$(issue_refs 'Fixes Holo-Org/Area#12')"
+
+check 'refs: the same issue twice is one' '#37' \
+	"$(issue_refs 'Closes #37, as the summary says: closes #37')"
+
+check 'refs: a bare mention and a word ending in a keyword are not references' '' \
+	"$(issue_refs 'See #14, which prefixes #15 and enclosed #16.')"
+
+check 'one: a single issue passes' '' \
+	"$(one_issue $'## Summary\n\nWhy.\n\n## Related issue\n\nCloses #37')"
+
+check 'one: a second issue in the Summary is refused' \
+	'The description names #37, #40, and a pull request closes exactly one issue. Split it, or mention the others without a closing keyword, such as `see #123`.' \
+	"$(one_issue $'## Summary\n\nFixes #40.\n\n## Related issue\n\nCloses #37')"
+
+check 'one: two under Related issue are refused, not cut to the first' \
+	'The description names #3, #5, and a pull request closes exactly one issue. Split it, or mention the others without a closing keyword, such as `see #123`.' \
+	"$(one_issue $'## Related issue\n\nCloses #3\nCloses #5')"
+
+check 'one: a guidance comment naming issues does not count' '' \
+	"$(one_issue "$(strip_comments <<<$'<!-- Closes #1, fixes #2 -->\nCloses #3')")"
+
+one_issue 'Closes #1' >/dev/null
+check 'one: a single issue returns zero' 0 $?
+one_issue 'Closes #1, fixes #2' >/dev/null
+check 'one: two issues return one' 1 $?
 
 printf '\n%d passed, %d failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]

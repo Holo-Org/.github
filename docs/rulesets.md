@@ -44,6 +44,11 @@ gh api "repos/Holo-Org/<repo>/commits/$(git rev-parse HEAD)/check-runs" \
   --jq '[.check_runs[].name]'
 ```
 
+The pull request lint, `lint / lint`, is already in the list. That is its name
+when the caller is the starter workflow, whose job is called `lint`. Remove it in
+a repository that does not call the lint, where it would never report and nothing
+could merge.
+
 The **required reviewer team** is the project's own team, and the field wants its
 numeric id, not its slug:
 
@@ -95,6 +100,11 @@ Code-owner review is required, and that costs nothing. Without a
 inert. R-Type has carried it with no `CODEOWNERS` since 2026-10-15 and every
 pull request since has merged. Leaving it on means a repository that later adds
 `CODEOWNERS` gets the enforcement without anybody remembering to turn it on.
+
+The pull request lint is required, beside CI. `/merge` checks neither: it asks
+GitHub to merge, so a check that is not required here stops nothing. Requiring it
+also covers a commit too recent to have any checks, which GitHub refuses until
+they report.
 
 Branches need not be up to date. `strict_required_status_checks_policy` is
 `false`. Setting it `true` would force a rebase onto the default branch before

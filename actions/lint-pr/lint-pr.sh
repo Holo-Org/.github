@@ -57,7 +57,7 @@ warnings=()
 fail() { failures+=("$1"); }
 warn() { warnings+=("$1"); }
 
-# --- the title, by the merge command's own rule ---------------------------
+# --- the title -----------------------------------------------------------
 
 if ! out=$(check_title "$title" "$PR"); then
 	fail "**The title.** $out
@@ -80,9 +80,8 @@ fi
 # --- the sections the merge command parses --------------------------------
 
 if [ -z "$(section '## Summary' <<<"$body")" ]; then
-	fail "**The Summary section is empty.** It becomes the commit body, so
-\`/merge\` will refuse this pull request as it stands. One or two sentences on
-what the change does and why it is right, wrapped at 85 columns."
+	fail "**The Summary section is empty.** It becomes the commit body. One or two
+sentences on what the change does and why it is right, wrapped at 85 columns."
 fi
 
 if ! out=$(issue_ref "$(section '## Related issue' <<<"$body")"); then
