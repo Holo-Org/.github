@@ -91,6 +91,15 @@ namespaces on the destination survive.
 
 Not mirrored: pull requests, issues, releases, wikis and settings.
 
+## Runs that overlap
+
+Runs of one repository go one at a time, in the order they start waiting, and
+each copies the state of the repository as it is by then. The job sets
+`queue: max`, so up to 100 runs can wait. Without it GitHub keeps one waiting run
+and cancels the one it replaces, and a cancelled run is shown as a failed check
+on its commit, which a burst of pushes or a stack merging layer by layer would
+produce all the time.
+
 ## LFS bandwidth
 
 Every LFS download from this organisation counts against its monthly LFS
