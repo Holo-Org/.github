@@ -256,13 +256,15 @@ closing_ref() {
 	esac
 }
 
-# layers_below <stack-json> <pull-request> prints every layer under this one,
-# merged or not, nearest first.
+# layers_below <stack-json> <pull-request> prints every layer under this one that
+# has not merged, nearest first. GitHub keeps a merged layer in the stack, but
+# its work is on the base branch, so the layer above no longer depends on it.
 layers_below() {
 	jq -r --argjson me "$2" '
 		(.pull_requests | map(.number)) as $all
 		| ($all | index($me)) as $i
-		| if $i == null then empty else $all[:$i] | reverse | .[] end' <<<"$1"
+		| if $i == null then empty
+		  else .pull_requests[:$i] | map(select(.merged_at == null) | .number) | reverse | .[] end' <<<"$1"
 }
 
 # depends_on <issue> <other> returns 0 when the issue is blocked by the other,

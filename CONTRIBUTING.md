@@ -156,6 +156,9 @@ Each layer follows the rules above, so each names one issue or none:
   other, the pull requests do not belong in one stack.
 - A layer with `No issue:` can sit anywhere. The layers around it are compared
   as if it were not there.
+- A layer that has merged is compared with nothing: its work is on the base
+  branch, so the layers above it are free of its issue even though GitHub keeps
+  it in the stack.
 
 Linking a stack does not run the lint again, so a chain it refuses may only show
 up at the next push, edit or label, or when GitHub rebases the layer.

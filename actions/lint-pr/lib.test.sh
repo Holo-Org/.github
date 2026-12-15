@@ -182,9 +182,13 @@ body_of() {
 stack='{ "pull_requests": [ { "number": 40, "merged_at": "2026-11-30T14:00:16Z" },
 	{ "number": 41 }, { "number": 42 } ] }'
 
-check 'below: nearest first, merged layers included' '41
-40' "$(layers_below "$stack" 42)"
+check 'below: a merged layer is left out' '41' "$(layers_below "$stack" 42)"
 check 'below: nothing is below the bottom' '' "$(layers_below "$stack" 40)"
+check 'below: nothing is below a layer whose lower ones all merged' '' "$(layers_below "$stack" 41)"
+check 'below: nearest first' '42
+41
+40' "$(layers_below '{ "pull_requests": [ { "number": 40 }, { "number": 41 },
+	{ "number": 42 }, { "number": 43 } ] }' 43)"
 
 depends_on 3 2
 check 'depends: directly' 0 $?
@@ -200,6 +204,7 @@ check 'depends: a graph that cannot be read is neither' 2 $?
 bottom='Closes #1' middle='Closes #2'
 check 'chain: each issue blocked by the one below passes' '' "$(check_stack_issue "$stack" 42 3)"
 check 'chain: the bottom layer has nothing to follow' '' "$(check_stack_issue "$stack" 40 7)"
+check 'chain: a layer above a merged one is not bound to its issue' '' "$(check_stack_issue "$stack" 41 7)"
 
 middle='No issue: a typo'
 check 'chain: a layer with no issue is passed over' '' "$(check_stack_issue "$stack" 42 2)"
