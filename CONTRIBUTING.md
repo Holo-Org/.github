@@ -154,6 +154,11 @@ Each layer follows the rules above, so each names one issue or none:
   blocked by the lower one, directly or through other issues. Record it with
   `gh issue edit <upper> --add-blocked-by <lower>`. If neither waits on the
   other, the pull requests do not belong in one stack.
+- A `Part of` layer is no exception. When the layers above need what it delivers
+  but its issue is itself blocked by theirs, the edit above is refused as a
+  cycle: the issue is two jobs, one that comes before the layers above and one
+  that comes after. Split it, so that what the lower layers deliver has an issue
+  of its own, which they close and which the upper issue is blocked by.
 - A layer with `No issue:` can sit anywhere. The layers around it are compared
   as if it were not there.
 
