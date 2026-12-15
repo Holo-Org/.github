@@ -24,6 +24,7 @@ jobs:
     concurrency:
       group: mirror-${{ github.repository }}
       cancel-in-progress: false
+      queue: max
     steps:
       - name: Restore LFS objects
         id: restore

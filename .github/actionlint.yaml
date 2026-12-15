@@ -1,0 +1,4 @@
+paths:
+  .github/workflows/mirror.yml:
+    ignore:
+      - 'unexpected key "queue" for "concurrency" section'
